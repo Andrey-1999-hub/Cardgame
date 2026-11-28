@@ -1,0 +1,31 @@
+# База данных
+db.sqlite3
+db.sqlite3-journal
+
+# Виртуальное окружение
+venv/
+.venv/
+env/
+
+# Python-мусор
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Переменные окружения и секреты
+.env
+.env.*
+*.secret
+
+# Медиа и статика (загружаемые пользователями файлы)
+media/
+staticfiles/
+
+# IDE
+.idea/
+.vscode/
+
+# ОС
+Thumbs.db
+.DS_Store
