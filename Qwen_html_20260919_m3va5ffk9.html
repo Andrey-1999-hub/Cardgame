@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>МонстроБустер: Карточная Игра</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        header {
+            width: 100%;
+            max-width: 900px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #16213e;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .coins { font-size: 1.5em; color: #ffd700; font-weight: bold; }
+        nav button {
+            background: #0f3460;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            margin: 0 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        nav button:hover, nav button.active { background: #e94560; }
+        
+        main {
+            width: 100%;
+            max-width: 900px;
+            background: #16213e;
+            padding: 20px;
+            border-radius: 10px;
+            min-height: 500px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 20px;
+        }
+
+        /* === КАРТА В СТИЛЕ ПОКЕМОНОВ === */
+        .pokemon-card {
+            width: 180px;
+            height: 260px;
+            border-radius: 12px;
+            padding: 8px;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: column;
+            font-size: 0.85em;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+        }
+        .pokemon-card:hover { transform: translateY(-5px) scale(1.02); }
+        .pokemon-card.selected { 
+            box-shadow: 0 0 20px #00ff00, 0 0 10px #00ff00; 
+            transform: translateY(-5px);
+        }
+        
+        .pokemon-card.fire { background: linear-gradient(135deg, #ff6b35, #c41e3a); }
+        .pokemon-card.water { background: linear-gradient(135deg, #4fc3f7, #0277bd); }
+        .pokemon-card.grass { background: linear-gradient(135deg, #66bb6a, #2e7d32); }
+        .pokemon-card.electric { background: linear-gradient(135deg, #ffee58, #f9a825); color: #333; }
+        .pokemon-card.ice { background: linear-gradient(135deg, #b3e5fc, #01579b); }
+        .pokemon-card.dark { background: linear-gradient(135deg, #7e57c2, #311b92); }
+        .pokemon-card.light { background: linear-gradient(135deg, #fff59d, #fbc02d); color: #333; }
+        .pokemon-card.earth { background: linear-gradient(135deg, #a1887f, #4e342e); }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 6px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 6px 6px 0 0;
+        }
+        .card-title {
+            font-weight: bold;
+            font-size: 1em;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+            color: white;
+        }
+        .card-hp {
+            font-weight: bold;
+            color: #ffeb3b;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+        }
+        .card-hp::before { content: "HP "; font-size: 0.8em; }
+        
+        .card-image-box {
+            background: rgba(255,255,255,0.9);
+            border: 3px solid rgba(0,0,0,0.3);
+            border-radius: 4px;
+            margin: 6px 0;
+            height: 110px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .card-image-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .card-image-box .emoji-art {
+            font-size: 4em;
+        }
+        
+        .card-type-line {
+            display: flex;
+            justify-content: space-between;
+            padding: 2px 6px;
+            font-size: 0.8em;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+        
+        .card-attacks {
+            background: rgba(255,255,255,0.85);
+            border-radius: 4px;
+            margin: 4px 0;
+            padding: 4px;
+            flex-grow: 1;
+        }
+        .attack-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 2px 4px;
+            border-bottom: 1px solid rgba(0,0,0,0.1);
+            color: #222;
+        }
+        .attack-row:last-child { border-bottom: none; }
+        .attack-name { font-weight: bold; font-size: 0.9em; }
+        .attack-dmg { font-weight: bold; color: #c62828; }
+        
+        .card-footer {
+            background: rgba(0,0,0,0.3);
+            border-radius: 0 0 6px 6px;
+            padding: 4px 6px;
+            font-size: 0.75em;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .rarity-badge {
+            position: absolute;
+            bottom: 4px;
+            right: 4px;
+            font-size: 0.7em;
+            padding: 2px 6px;
+            border-radius: 10px;
+            color: white;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+        .rarity-common { background: #7f8c8d; }
+        .rarity-rare { background: #2980b9; }
+        .rarity-epic { background: #8e44ad; }
+        .rarity-legendary { 
+            background: linear-gradient(45deg, #d35400, #f39c12); 
+            box-shadow: 0 0 8px #f39c12;
+        }
+
+        /* === МАГАЗИН === */
+        .shop-center { text-align: center; padding: 40px 0; }
+        
+        .btn {
+            background: #e94560;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1.1em;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px;
+            transition: 0.3s;
+        }
+        .btn:hover { transform: scale(1.05); }
+        .btn:disabled { background: #555; cursor: not-allowed; transform: none; }
+        .btn-secondary { background: #0f3460; }
+
+        /* === БУСТЕР === */
+        .booster-stage {
+            position: relative;
+            width: 100%;
+            height: 500px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            perspective: 1000px;
+        }
+        
+        .booster-pack {
+            width: 220px;
+            height: 320px;
+            border-radius: 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.3s;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.6);
+            border: 4px solid #ffd700;
+            position: relative;
+            overflow: hidden;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.7);
+            background-size: cover;
+            background-position: center;
+        }
+        
+        .booster-pack::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(45deg, transparent 30%, rgba(255,255,255,0.3) 50%, transparent 70%);
+            transform: translateX(-100%);
+            transition: transform 0.6s;
+        }
+        
+        .booster-pack:hover::before {
+            transform: translateX(100%);
+        }
+        
+        .booster-pack:hover {
+            transform: scale(1.05) rotate(-2deg);
+        }
+        
+        .booster-pack .booster-label {
+            z-index: 2;
+            text-align: center;
+        }
+        
+        .booster-pack .booster-price {
+            font-size: 0.7em;
+            margin-top: 10px;
+            background: rgba(0,0,0,0.5);
+            padding: 5px 15px;
+            border-radius: 20px;
+        }
+        
+        /* Обложки бустеров */
+        .skin-classic { background: linear-gradient(135deg, #e94560, #0f3460); }
+        .skin-gold { background: linear-gradient(135deg, #f39c12, #d35400, #f1c40f); }
+        .skin-rainbow { background: linear-gradient(135deg, #ff0080, #ff8c00, #ffd700, #00ff00, #00bfff, #8a2be2); }
+        .skin-mystic { background: linear-gradient(135deg, #0f0c29, #302b63, #24243e); }
+        .skin-cosmic { background: radial-gradient(circle at 30% 30%, #4a00e0, #000000), linear-gradient(135deg, #000428, #004e92); }
+        .skin-neon { background: linear-gradient(135deg, #00f260, #0575e6); }
+        .skin-fire { background: linear-gradient(135deg, #f12711, #f5af19); }
+        .skin-ice { background: linear-gradient(135deg, #2980b9, #6dd5fa, #ffffff); }
+        
+        /* Анимации открытия */
+        .booster-pack.shaking {
+            animation: shake 0.5s infinite;
+        }
+        
+        .booster-pack.bursting {
+            animation: burst 0.6s forwards;
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            10% { transform: translate(-5px, -3px) rotate(-2deg); }
+            20% { transform: translate(5px, 2px) rotate(2deg); }
+            30% { transform: translate(-4px, 4px) rotate(-1deg); }
+            40% { transform: translate(4px, -3px) rotate(1deg); }
+            50% { transform: translate(-3px, 2px) rotate(-2deg); }
+            60% { transform: translate(3px, -2px) rotate(2deg); }
+            70% { transform: translate(-2px, 3px) rotate(-1deg); }
+            80% { transform: translate(2px, -1px) rotate(1deg); }
+            90% { transform: translate(-1px, 1px) rotate(0deg); }
+        }
+        
+        @keyframes burst {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.3); opacity: 1; filter: brightness(3); }
+            100% { transform: scale(2); opacity: 0; filter: brightness(5); }
+        }
+        
+        /* Вспышка */
+        .flash-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: white;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 100;
+        }
+        
+        .flash-overlay.active {
+            animation: flash 0.8s forwards;
+        }
+        
+        @keyframes flash {
+            0% { opacity: 0; }
+            30% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        
+        /* Искры/частицы */
+        .spark {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 50;
+        }
+        
+        .spark.gold { background: #ffd700; box-shadow: 0 0 10px #ffd700; }
+        .spark.red { background: #ff4500; box-shadow: 0 0 10px #ff4500; }
+        .spark.blue { background: #00bfff; box-shadow: 0 0 10px #00bfff; }
+        .spark.purple { background: #8a2be2; box-shadow: 0 0 10px #8a2be2; }
+        
+        @keyframes sparkFly {
+            0% { transform: translate(0, 0) scale(1); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+        }
+        
+        /* Анимация вылета карт */
+        .reveal-card {
+            opacity: 0;
+            transform: translateY(100px) rotateY(180deg) scale(0.5);
+            transition: all 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        
+        .reveal-card.revealed {
+            opacity: 1;
+            transform: translateY(0) rotateY(0) scale(1);
+        }
+        
+        .reveal-card.legendary {
+            animation: legendaryGlow 2s infinite;
+        }
+        
+        .reveal-card.epic {
+            animation: epicGlow 2s infinite;
+        }
+        
+        @keyframes legendaryGlow {
+            0%, 100% { box-shadow: 0 0 20px #ffd700, 0 0 40px #f39c12; }
+            50% { box-shadow: 0 0 40px #ffd700, 0 0 80px #f39c12, 0 0 100px #ff6b35; }
+        }
+        
+        @keyframes epicGlow {
+            0%, 100% { box-shadow: 0 0 15px #8e44ad, 0 0 30px #9b59b6; }
+            50% { box-shadow: 0 0 30px #8e44ad, 0 0 60px #9b59b6; }
+        }
+        
+        /* Выбор обложки */
+        .skins-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        .skin-option {
+            height: 130px;
+            border-radius: 10px;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.7);
+            font-size: 0.8em;
+            text-align: center;
+            padding: 5px;
+            background-size: cover;
+            background-position: center;
+        }
+        
+        .skin-option:hover { transform: scale(1.05); }
+        .skin-option.active { border-color: #ffd700; box-shadow: 0 0 15px #ffd700; }
+        
+        .upload-skin {
+            background: #2a2a40;
+            border: 3px dashed #555;
+        }
+        
+        /* Бой */
+        .battle-arena { display: flex; flex-direction: column; gap: 20px; }
+        .battle-field {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            min-height: 300px;
+            background: #0f3460;
+            border-radius: 10px;
+            padding: 20px;
+        }
+        .hp-bar {
+            width: 100%;
+            height: 10px;
+            background: #333;
+            border-radius: 5px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        .hp-fill { height: 100%; background: #2ecc71; transition: width 0.5s; }
+        .battle-log {
+            background: #111;
+            padding: 10px;
+            border-radius: 5px;
+            height: 120px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+        .battle-actions { text-align: center; }
+        .deck-info {
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #0f3460;
+            border-radius: 10px;
+        }
+        
+        .mini-card {
+            width: 140px;
+            height: 200px;
+            font-size: 0.7em;
+        }
+        .mini-card .card-image-box { height: 80px; }
+        .mini-card .card-attacks { padding: 2px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="coins">💰 <span id="coins-display">100</span></div>
+    <nav>
+        <button onclick="showScreen('shop')" id="nav-shop" class="active">Магазин</button>
+        <button onclick="showScreen('collection')" id="nav-collection">Коллекция</button>
+        <button onclick="showScreen('deck')" id="nav-deck">Колода</button>
+        <button onclick="showScreen('battle')" id="nav-battle">Битва</button>
+    </nav>
+</header>
+
+<main id="game-screen"></main>
+
+<script>
+    const TYPES = {
+        fire: { icon: '🔥', name: 'Огонь', strong: 'grass' },
+        water: { icon: '💧', name: 'Вода', strong: 'fire' },
+        grass: { icon: '🌿', name: 'Трава', strong: 'water' },
+        electric: { icon: '⚡', name: 'Электричество', strong: 'water' },
+        ice: { icon: '❄️', name: 'Лед', strong: 'grass' },
+        dark: { icon: '🌑', name: 'Тьма', strong: 'light' },
+        light: { icon: '✨', name: 'Свет', strong: 'dark' },
+        earth: { icon: '🪨', name: 'Земля', strong: 'electric' }
+    };
+
+    const CARD_DB = [
+        // === ОГНЕННЫЕ ===
+        { id: 1, name: "Мегумин", type: "fire", hp: 30, atk: 10, rarity: "common", image: "https://i.pinimg.com/originals/4c/61/93/4c61932b145149de9641fcccabce8ca6.png", attackName: "Огненный укус" },
+        { id: 2, name: "Мегумин в готовности", type: "fire", hp: 29, atk: 8, rarity: "common", image: "https://i.pinimg.com/originals/d4/7a/de/d47ade0ae08cdff406ab841bcb0adb5f.jpg?nii=t", attackName: "Искры" },
+        { id: 3, name: "Нозоми с зонтом", type: "fire", hp: 45, atk: 12, rarity: "rare", image: "https://avatars.mds.yandex.net/i?id=bf306ec5caf4e30cf5b92c97c81ab016_l-4480798-images-thumbs&n=13", attackName: "Лавовый удар" },
+        { id: 4, name: "Огненный дракончик", type: "fire", hp: 44, atk: 12, rarity: "rare", image: "", attackName: "Пламенный выдох" },
+        { id: 5, name: "Инферно", type: "fire", hp: 70, atk: 18, rarity: "epic", image: "", attackName: "Адское пламя" },
+        { id: 6, name: "Пламенный феникс", type: "fire", hp: 68, atk: 19, rarity: "epic", image: "", attackName: "Возрождение в огне" },
+        { id: 7, name: "Повелитель Пепла", type: "fire", hp: 100, atk: 25, rarity: "legendary", image: "", attackName: "Апокалипсис" },
+        
+        // === ВОДНЫЕ ===
+        { id: 8, name: "Аква", type: "water", hp: 35, atk: 7, rarity: "common", image: "https://avatars.mds.yandex.net/i?id=2a9337fd9f10c4582fefef8b04cbe7e1_l-9214146-images-thumbs&n=13", attackName: "Водяной плевок" },
+        { id: 9, name: "Ёу", type: "water", hp: 34, atk: 7, rarity: "common", image: "https://static.wikia.nocookie.net/love-live/images/3/3d/SR_401052002_You_Idolized.png/revision/latest?cb=20200622141813", attackName: "Водяной脉冲" },
+        { id: 10, name: "Приливный змей", type: "water", hp: 50, atk: 10, rarity: "rare", image: "", attackName: "Водоворот" },
+        { id: 11, name: "Морской конек", type: "water", hp: 49, atk: 10, rarity: "rare", image: "", attackName: "Морской удар" },
+        { id: 12, name: "Левиафан", type: "water", hp: 80, atk: 15, rarity: "epic", image: "", attackName: "Цунами" },
+        { id: 13, name: "Кракен", type: "water", hp: 78, atk: 16, rarity: "epic", image: "", attackName: "Щупальца бездны" },
+        { id: 14, name: "Бог Океанов", type: "water", hp: 120, atk: 20, rarity: "legendary", image: "", attackName: "Гнев океана" },
+        
+        // === ТРАВЯНЫЕ ===
+        { id: 15, name: "Казума", type: "grass", hp: 32, atk: 7, rarity: "common", image: "https://avatars.mds.yandex.net/i?id=13a242ae44644f696b25abf40a4bd35e_l-5338760-images-thumbs&n=13", attackName: "Листовой рез" },
+        { id: 16, name: "Маки", type: "grass", hp: 33, atk: 7, rarity: "common", image: "https://images-s.kinorium.com/movie/shot/681369/w1500_38934254.jpg", attackName: "Корневой удар" },
+        { id: 17, name: "Рико в юкате", type: "grass", hp: 55, atk: 9, rarity: "rare", image: "https://i.pinimg.com/originals/65/08/ab/6508abe12cbeae998b46c899a6642bdd.jpg?nii=t", attackName: "Лоза-хлыст" },
+        { id: 18, name: "Цветочная фея", type: "grass", hp: 53, atk: 9, rarity: "rare", image: "", attackName: "Пыльца сна" },
+        { id: 19, name: "Древень", type: "grass", hp: 90, atk: 14, rarity: "epic", image: "", attackName: "Гнев леса" },
+        { id: 20, name: "Энт-хранитель", type: "grass", hp: 88, atk: 15, rarity: "epic", image: "", attackName: "Древесный кулак" },
+        { id: 21, name: "Мировое Древо", type: "grass", hp: 150, atk: 18, rarity: "legendary", image: "", attackName: "Жизнь земли" },
+        
+        // === ЭЛЕКТРИЧЕСКИЕ ===
+        { id: 22, name: "Канан", type: "electric", hp: 28, atk: 9, rarity: "common", image: "https://img.goodfon.ru/wallpaper/nbig/2/b9/love-live-school-idol-project-zhivaia-liubov-devochka-vzgl-3.webp", attackName: "Разряд" },
+        { id: 23, name: "Нозоми на сцене", type: "electric", hp: 27, atk: 9, rarity: "common", image: "https://c.wallhere.com/photos/cd/fe/Toujou_Nozomi_Love_Live-2265696.jpg!d", attackName: "Электрощелчок" },
+        { id: 24, name: "Грозовая птица", type: "electric", hp: 40, atk: 14, rarity: "rare", image: "", attackName: "Громовой пики" },
+        { id: 25, name: "Электрический скат", type: "electric", hp: 41, atk: 14, rarity: "rare", image: "", attackName: "Парализующий удар" },
+        { id: 26, name: "Тор", type: "electric", hp: 65, atk: 22, rarity: "epic", image: "", attackName: "Молот грома" },
+        { id: 27, name: "Грозовой гигант", type: "electric", hp: 67, atk: 21, rarity: "epic", image: "", attackName: "Буря" },
+        { id: 28, name: "Зевс-Молния", type: "electric", hp: 90, atk: 30, rarity: "legendary", image: "", attackName: "Олимпийский гром" },
+        
+        // === ЛЕДЯНЫЕ ===
+        { id: 29, name: "Луна", type: "ice", hp: 33, atk: 7, rarity: "common", image: "https://avatars.dzeninfra.ru/get-zen_doc/230574/pub_613dc24b24a814192e10b2cc_613e3a7bd4109e7944fc22f2/scale_1200", attackName: "Снежный комок" },
+        { id: 30, name: "Нозоми и Эли", type: "ice", hp: 32, atk: 7, rarity: "common", image: "https://i.pinimg.com/originals/65/52/1d/65521dd5b90a38734dc84177d790e071.jpg", attackName: "Ледяной луч" },
+        { id: 31, name: "Ледяной волк", type: "ice", hp: 48, atk: 11, rarity: "rare", image: "", attackName: "Морозный укус" },
+        { id: 32, name: "Снежный медведь", type: "ice", hp: 52, atk: 10, rarity: "rare", image: "", attackName: "Ледяная лапа" },
+        { id: 33, name: "Ледяной король", type: "ice", hp: 75, atk: 17, rarity: "epic", image: "", attackName: "Абсолютный ноль" },
+        { id: 34, name: "Метельный дух", type: "ice", hp: 73, atk: 18, rarity: "epic", image: "", attackName: "Вечная метель" },
+        { id: 35, name: "Вечная Зима", type: "ice", hp: 110, atk: 23, rarity: "legendary", image: "", attackName: "Ледниковый период" },
+        
+        // === ТЕМНЫЕ ===
+        { id: 36, name: "Виз", type: "dark", hp: 30, atk: 8, rarity: "common", image: "https://avatars.mds.yandex.net/i?id=b17473a6f134248ea622f5feb017dfc3_l-4614052-images-thumbs&n=13", attackName: "Теневой удар" },
+        { id: 37, name: "Дайя", type: "dark", hp: 29, atk: 8, rarity: "common", image: "https://static.wikia.nocookie.net/love-live/images/b/b8/SR_401042001_Dia_Idolized.png/revision/latest?cb=20200619060541", attackName: "Призрачный вой" },
+        { id: 38, name: "Йошико", type: "dark", hp: 42, atk: 13, rarity: "rare", image: "https://static.wikia.nocookie.net/love-live/images/d/d9/UR_301063002_Yoshiko.png/revision/latest?cb=20200622103737", attackName: "Удар из темноты" },
+        { id: 39, name: "Теневой кот", type: "dark", hp: 43, atk: 13, rarity: "rare", image: "", attackName: "Ночные когти" },
+        { id: 40, name: "Властелин тьмы", type: "dark", hp: 68, atk: 20, rarity: "epic", image: "", attackName: "Поглощение души" },
+        { id: 41, name: "Демон бездны", type: "dark", hp: 70, atk: 19, rarity: "epic", image: "", attackName: "Бездна" },
+        { id: 42, name: "Князь Теней", type: "dark", hp: 95, atk: 28, rarity: "legendary", image: "", attackName: "Вечная тьма" },
+        
+        // === СВЕТЛЫЕ ===
+        { id: 43, name: "Даркнесс", type: "light", hp: 31, atk: 7, rarity: "common", image: "https://i.pinimg.com/originals/1d/80/8e/1d808ef8d1e0f2fa68c639d8b0e208e4.png?nii=t", attackName: "Световой луч" },
+        { id: 44, name: "Хонока", type: "light", hp: 30, atk: 7, rarity: "common", image: "https://get.wallhere.com/photo/Love-Live-Series-Love-Live-Love-Live-Sunshine-anime-girls-1963303.jpg", attackName: "Звездная пыль" },
+        { id: 45, name: "Солнечный рыцарь", type: "light", hp: 47, atk: 11, rarity: "rare", image: "", attackName: "Святой меч" },
+        { id: 46, name: "Светлый ангел", type: "light", hp: 46, atk: 11, rarity: "rare", image: "", attackName: "Небесное копье" },
+        { id: 47, name: "Сияющий маг", type: "light", hp: 72, atk: 18, rarity: "epic", image: "", attackName: "Святое сияние" },
+        { id: 48, name: "Небесный страж", type: "light", hp: 74, atk: 17, rarity: "epic", image: "", attackName: "Ангельский суд" },
+        { id: 49, name: "Архангел Света", type: "light", hp: 105, atk: 24, rarity: "legendary", image: "", attackName: "Божественный свет" },
+        
+        // === ЗЕМЛЯНЫЕ ===
+        { id: 50, name: "Эли", type: "earth", hp: 36, atk: 6, rarity: "common", image: "https://static.wikia.nocookie.net/love-live/images/f/f8/SR_300022001_Eli.png/revision/latest?cb=20200624082451", attackName: "Бросок камня" },
+        { id: 51, name: "Сетцуна", type: "earth", hp: 35, atk: 6, rarity: "common", image: "https://static.wikia.nocookie.net/love-live-all-stars/images/c/c8/Peridot_Power_Charge%21_%28Idolized%29.png/revision/latest?cb=20241013175152", attackName: "Песчаный вихрь" },
+        { id: 52, name: "Каменный великан", type: "earth", hp: 60, atk: 8, rarity: "rare", image: "", attackName: "Каменный кулак" },
+        { id: 53, name: "Горный тролль", type: "earth", hp: 58, atk: 9, rarity: "rare", image: "", attackName: "Скальный бросок" },
+        { id: 54, name: "Земной титан", type: "earth", hp: 100, atk: 13, rarity: "epic", image: "", attackName: "Землетрясение" },
+        { id: 55, name: "Горный дракон", type: "earth", hp: 95, atk: 14, rarity: "epic", image: "", attackName: "Горный обвал" },
+        { id: 56, name: "Мать-Земля", type: "earth", hp: 140, atk: 19, rarity: "legendary", image: "", attackName: "Сила природы" }
+    ];
+
+
+    // Обложки бустеров
+    const BOOSTER_SKINS = [
+        { id: 'classic', name: 'Классика', class: 'skin-classic' },
+        { id: 'gold', name: 'Золотой', class: 'skin-gold' },
+        { id: 'rainbow', name: 'Радужный', class: 'skin-rainbow' },
+        { id: 'mystic', name: 'Мистика', class: 'skin-mystic' },
+        { id: 'cosmic', name: 'Космос', class: 'skin-cosmic' },
+        { id: 'neon', name: 'Неон', class: 'skin-neon' },
+        { id: 'fire', name: 'Пламя', class: 'skin-fire' },
+        { id: 'ice', name: 'Лёд', class: 'skin-ice' }
+    ];
+
+    let state = {
+        coins: 150,
+        collection: [],
+        deck: [null, null, null],
+        battle: null,
+        boosterSkin: 'classic',
+        customSkinImage: null
+    };
+
+    function getRarityName(r) {
+        return { common: 'Обычная', rare: 'Редкая', epic: 'Эпическая', legendary: 'Легендарная' }[r];
+    }
+
+    function generateUID() {
+        return Date.now().toString(36) + Math.random().toString(36).substr(2);
+    }
+
+    function updateUI() {
+        document.getElementById('coins-display').innerText = state.coins;
+    }
+
+    function showScreen(screen) {
+        document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+        document.getElementById(`nav-${screen}`).classList.add('active');
+        
+        if (screen === 'shop') renderShop();
+        else if (screen === 'collection') renderCollection();
+        else if (screen === 'deck') renderDeckBuilder();
+        else if (screen === 'battle') renderBattleMenu();
+    }
+
+    function renderPokemonCard(card, options = {}) {
+        const { isSelected = false, isMini = false, showHpBar = false, currentHp = null } = options;
+        const typeInfo = TYPES[card.type];
+        const hpValue = currentHp !== null ? currentHp : card.hp;
+        const hpPercent = Math.max(0, (hpValue / card.hp) * 100);
+        
+        const imageContent = card.image 
+            ? `<img src="${card.image}" alt="${card.name}">`
+            : `<div class="emoji-art">${typeInfo.icon}</div>`;
+        
+        const attackName = card.attackName || "Атака";
+        
+        return `
+            <div class="pokemon-card ${card.type} ${isMini ? 'mini-card' : ''} ${isSelected ? 'selected' : ''}">
+                <div class="card-header">
+                    <span class="card-title">${card.name}</span>
+                    <span class="card-hp">${hpValue}</span>
+                </div>
+                <div class="card-image-box">
+                    ${imageContent}
+                </div>
+                <div class="card-type-line">
+                    <span>${typeInfo.icon} ${typeInfo.name}</span>
+                    <span>${getRarityName(card.rarity)}</span>
+                </div>
+                <div class="card-attacks">
+                    <div class="attack-row">
+                        <span class="attack-name">${attackName}</span>
+                        <span class="attack-dmg">${card.atk}</span>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <span>Слабость: ${getWeakness(card.type)}</span>
+                    <span>Отступ: 1</span>
+                </div>
+                <span class="rarity-badge rarity-${card.rarity}">${getRarityName(card.rarity)}</span>
+                ${showHpBar ? `<div class="hp-bar" style="position:absolute; bottom:30px; left:8px; right:8px;"><div class="hp-fill" style="width:${hpPercent}%"></div></div>` : ''}
+            </div>
+        `;
+    }
+
+    function getWeakness(type) {
+        const weaknesses = {
+            fire: '💧 Вода', water: '⚡ Электр.', grass: '🔥 Огонь',
+            electric: '🪨 Земля', ice: '🔥 Огонь', dark: '✨ Свет',
+            light: '🌑 Тьма', earth: '🌿 Трава'
+        };
+        return weaknesses[type] || 'Нет';
+    }
+
+    /* === МАГАЗИН === */
+    function renderShop() {
+        const main = document.getElementById('game-screen');
+        const currentSkin = BOOSTER_SKINS.find(s => s.id === state.boosterSkin);
+        const skinStyle = state.boosterSkin === 'custom' && state.customSkinImage
+            ? `background-image: url('${state.customSkinImage}');`
+            : '';
+        const skinClass = currentSkin ? currentSkin.class : '';
+        
+        main.innerHTML = `
+            <div class="shop-center">
+                <h1>🎴 Магазин Бустеров</h1>
+                <p>В каждом бустере 4 карты. Шанс выбить редкую карту!</p>
+                
+                <div class="booster-stage">
+                    <div class="booster-pack ${skinClass}" style="${skinStyle}" onclick="startBoosterOpening()">
+                        <div class="booster-label">
+                            BOOSTER<br>
+                            <div class="booster-price">50 💰</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <button class="btn" onclick="startBoosterOpening()" ${state.coins < 50 ? 'disabled' : ''}>
+                    ✨ Открыть бустер (50 монет)
+                </button>
+                
+                <div style="margin-top: 30px;">
+                    <h3>🎨 Выбери обложку бустера:</h3>
+                    <div class="skins-grid">
+                        ${BOOSTER_SKINS.map(skin => `
+                            <div class="skin-option ${skin.class} ${state.boosterSkin === skin.id ? 'active' : ''}" 
+                                 onclick="selectSkin('${skin.id}')">
+                                ${skin.name}
+                            </div>
+                        `).join('')}
+                        <div class="skin-option upload-skin ${state.boosterSkin === 'custom' ? 'active' : ''}" 
+                             onclick="uploadCustomSkin()"
+                             ${state.customSkinImage ? `style="background-image: url('${state.customSkinImage}');"` : ''}>
+                            ${state.customSkinImage ? 'Моя' : '📷 Своя'}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function selectSkin(skinId) {
+        state.boosterSkin = skinId;
+        renderShop();
+    }
+
+    function uploadCustomSkin() {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.onchange = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                state.customSkinImage = event.target.result;
+                state.boosterSkin = 'custom';
+                renderShop();
+            };
+            reader.readAsDataURL(file);
+        };
+        input.click();
+    }
+
+    /* === АНИМАЦИЯ ОТКРЫТИЯ БУСТЕРА === */
+    function startBoosterOpening() {
+        if (state.coins < 50) return alert("Недостаточно монет! Выиграйте в битве.");
+        state.coins -= 50;
+        updateUI();
+
+        // Генерируем карты
+        let newCards = [];
+        for (let i = 0; i < 4; i++) {
+            let r = Math.random();
+            let rarity = r < 0.60 ? 'common' : r < 0.85 ? 'rare' : r < 0.97 ? 'epic' : 'legendary';
+            let pool = CARD_DB.filter(c => c.rarity === rarity);
+            let baseCard = pool[Math.floor(Math.random() * pool.length)];
+            let card = { ...baseCard, uid: generateUID(), currentHp: baseCard.hp };
+            newCards.push(card);
+            state.collection.push(card);
+        }
+
+        showBoosterAnimation(newCards);
+    }
+
+    function showBoosterAnimation(cards) {
+        const main = document.getElementById('game-screen');
+        const currentSkin = BOOSTER_SKINS.find(s => s.id === state.boosterSkin);
+        const skinStyle = state.boosterSkin === 'custom' && state.customSkinImage
+            ? `background-image: url('${state.customSkinImage}');`
+            : '';
+        const skinClass = currentSkin ? currentSkin.class : '';
+        
+        main.innerHTML = `
+            <div class="booster-stage" id="booster-stage">
+                <div class="flash-overlay" id="flash"></div>
+                <div class="booster-pack ${skinClass}" id="booster-anim" style="${skinStyle}">
+                    <div class="booster-label">
+                        BOOSTER<br>
+                        <div class="booster-price">✨</div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        const booster = document.getElementById('booster-anim');
+        const flash = document.getElementById('flash');
+        const stage = document.getElementById('booster-stage');
+        
+        // Фаза 1: Тряска (1.5 сек)
+        setTimeout(() => {
+            booster.classList.add('shaking');
+        }, 100);
+        
+        // Фаза 2: Вспышка и разрыв (на 1.6 сек)
+        setTimeout(() => {
+            booster.classList.remove('shaking');
+            booster.classList.add('bursting');
+            flash.classList.add('active');
+            createSparks(stage);
+        }, 1600);
+        
+        // Фаза 3: Показ карт (после 2.2 сек)
+        setTimeout(() => {
+            showCardsReveal(cards);
+        }, 2400);
+    }
+
+    function createSparks(container) {
+        const colors = ['gold', 'red', 'blue', 'purple'];
+        const rect = container.getBoundingClientRect();
+        
+        for (let i = 0; i < 30; i++) {
+            const spark = document.createElement('div');
+            spark.className = `spark ${colors[Math.floor(Math.random() * colors.length)]}`;
+            
+            const angle = (Math.PI * 2 * i) / 30;
+            const distance = 150 + Math.random() * 200;
+            const tx = Math.cos(angle) * distance;
+            const ty = Math.sin(angle) * distance;
+            
+            spark.style.left = '50%';
+            spark.style.top = '50%';
+            spark.style.setProperty('--tx', `${tx}px`);
+            spark.style.setProperty('--ty', `${ty}px`);
+            spark.style.animation = `sparkFly ${0.8 + Math.random() * 0.5}s forwards`;
+            
+            container.appendChild(spark);
+            
+            setTimeout(() => spark.remove(), 1500);
+        }
+    }
+
+    function showCardsReveal(cards) {
+        const main = document.getElementById('game-screen');
+        
+        let cardsHTML = cards.map((c, i) => `
+            <div class="reveal-card ${c.rarity}" id="reveal-${i}" style="transition-delay: ${i * 0.3}s;">
+                ${renderPokemonCard(c)}
+            </div>
+        `).join('');
+        
+        main.innerHTML = `
+            <h2 style="text-align:center; margin-bottom:20px;">✨ Вы получили новые карты! ✨</h2>
+            <div class="cards-grid" style="justify-items:center;">${cardsHTML}</div>
+            <div style="text-align:center; margin-top:30px;">
+                <button class="btn" onclick="showScreen('shop')">Продолжить</button>
+                <button class="btn btn-secondary" onclick="showScreen('collection')">В коллекцию</button>
+            </div>
+        `;
+        
+        // Запускаем анимацию появления с задержкой
+        setTimeout(() => {
+            cards.forEach((c, i) => {
+                setTimeout(() => {
+                    const cardEl = document.getElementById(`reveal-${i}`);
+                    if (cardEl) cardEl.classList.add('revealed');
+                }, i * 300);
+            });
+        }, 100);
+    }
+
+    /* === КОЛЛЕКЦИЯ === */
+    function renderCollection() {
+        const main = document.getElementById('game-screen');
+        if (state.collection.length === 0) {
+            main.innerHTML = `<h2>Ваша коллекция пуста. Купите бустер в магазине!</h2>`;
+            return;
+        }
+
+        let cardsHTML = state.collection.map(c => renderPokemonCard(c)).join('');
+
+        main.innerHTML = `
+            <h2>Коллекция (${state.collection.length} карт)</h2>
+            <div class="cards-grid">${cardsHTML}</div>
+        `;
+    }
+
+    /* === СБОРКА КОЛОДЫ === */
+    function renderDeckBuilder() {
+        const main = document.getElementById('game-screen');
+        let selectedCount = state.deck.filter(c => c !== null).length;
+        
+        let cardsHTML = state.collection.map(c => {
+            let isInDeck = state.deck.some(d => d && d.uid === c.uid);
+            return `<div onclick="toggleDeckCard('${c.uid}')">${renderPokemonCard(c, { isSelected: isInDeck })}</div>`;
+        }).join('');
+
+        let deckPreview = state.deck.map((c, i) => {
+            if (c) return renderPokemonCard(c, { isMini: true });
+            return `<div style="width:140px; height:200px; border:2px dashed #555; display:inline-block; margin:5px; line-height:200px; text-align:center; color:#777; border-radius:12px;">Пусто</div>`;
+        }).join('');
+
+        main.innerHTML = `
+            <h2>Сборка колоды</h2>
+            <div class="deck-info">
+                <h3>Ваша колода: ${selectedCount} / 3 карт</h3>
+                <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">${deckPreview}</div>
+                <br>
+                <button class="btn btn-secondary" onclick="clearDeck()">Очистить колоду</button>
+            </div>
+            <p style="text-align:center; color:#aaa;">Нажмите на карту, чтобы добавить/убрать из колоды</p>
+            <div class="cards-grid">${cardsHTML}</div>
+        `;
+    }
+
+    function toggleDeckCard(uid) {
+        let card = state.collection.find(c => c.uid === uid);
+        if (!card) return;
+        
+        let index = state.deck.findIndex(d => d && d.uid === uid);
+        
+        if (index !== -1) {
+            state.deck[index] = null;
+        } else {
+            let emptySlot = state.deck.findIndex(d => d === null);
+            if (emptySlot !== -1) {
+                state.deck[emptySlot] = { ...card, currentHp: card.hp };
+            } else {
+                alert("В колоде уже 3 карты! Уберите одну, чтобы добавить другую.");
+                return;
+            }
+        }
+        renderDeckBuilder();
+    }
+
+    function clearDeck() {
+        state.deck = [null, null, null];
+        renderDeckBuilder();
+    }
+
+    /* === БОЙ === */
+    function renderBattleMenu() {
+        const main = document.getElementById('game-screen');
+        let validDeck = state.deck.filter(c => c !== null);
+        
+        if (validDeck.length < 3) {
+            main.innerHTML = `
+                <h2>Арена</h2>
+                <p>Для боя нужно собрать колоду из 3 карт в разделе "Колода".</p>
+                <p>Сейчас выбрано: ${validDeck.length} / 3</p>
+            `;
+            return;
+        }
+
+        main.innerHTML = `
+            <div class="shop-center">
+                <h1>Арена</h1>
+                <p>Сразитесь с случайным противником. Победа дает 600 монет!</p>
+                <button class="btn" onclick="startBattle()">Начать бой</button>
+            </div>
+        `;
+    }
+
+    function startBattle() {
+        state.deck.forEach(c => { if(c) c.currentHp = c.hp; });
+
+        let enemyDeck = [];
+        for(let i=0; i<3; i++) {
+            let baseCard = CARD_DB[Math.floor(Math.random() * CARD_DB.length)];
+            enemyDeck.push({ ...baseCard, uid: generateUID(), currentHp: baseCard.hp });
+        }
+
+        state.battle = {
+            playerDeck: state.deck.filter(c => c !== null),
+            enemyDeck: enemyDeck,
+            playerActive: 0,
+            enemyActive: 0,
+            log: ["Битва началась!"],
+            isPlayerTurn: true,
+            finished: false
+        };
+
+        renderBattle();
+    }
+
+    function renderBattle() {
+        const b = state.battle;
+        const main = document.getElementById('game-screen');
+        const pCard = b.playerDeck[b.playerActive];
+        const eCard = b.enemyDeck[b.enemyActive];
+
+        const renderFighter = (card, isEnemy) => {
+            if (!card) return `<div>Нет карт</div>`;
+            return renderPokemonCard(card, { 
+                isMini: true, 
+                showHpBar: true, 
+                currentHp: card.currentHp 
+            });
+        };
+
+        let switchButtons = "";
+        if (b.isPlayerTurn && !b.finished) {
+            b.playerDeck.forEach((c, i) => {
+                if (i !== b.playerActive && c.currentHp > 0) {
+                    switchButtons += `<button class="btn btn-secondary" onclick="switchCard(${i})">Сменить на ${c.name}</button>`;
+                }
+            });
+        }
+
+        main.innerHTML = `
+            <div class="battle-arena">
+                <div class="battle-field">
+                    <div>
+                        <div style="text-align:center; margin-bottom:5px;">Противник</div>
+                        ${renderFighter(eCard, true)}
+                    </div>
+                    <div style="font-size: 3em;">⚔️</div>
+                    <div>
+                        <div style="text-align:center; margin-bottom:5px;">Ваша карта</div>
+                        ${renderFighter(pCard, false)}
+                    </div>
+                </div>
+                <div class="battle-log" id="log">
+                    ${b.log.map(l => `<div>${l}</div>`).join('')}
+                </div>
+                <div class="battle-actions">
+                    ${!b.finished ? `
+                        <button class="btn" onclick="attack()" ${!b.isPlayerTurn ? 'disabled' : ''}>⚔️ Атаковать</button>
+                        ${switchButtons}
+                    ` : `
+                        <button class="btn" onclick="renderBattleMenu()">Завершить</button>
+                    `}
+                </div>
+            </div>
+        `;
+        
+        let logEl = document.getElementById('log');
+        if(logEl) logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function calculateDamage(attacker, defender) {
+        let dmg = attacker.atk;
+        let typeInfo = TYPES[attacker.type];
+        let msg = "";
+        
+        if (typeInfo.strong === defender.type) {
+            dmg = Math.floor(dmg * 1.5);
+            msg = " (Суперэффективно!)";
+        }
+        return { dmg, msg };
+    }
+
+    function attack() {
+        const b = state.battle;
+        if (!b.isPlayerTurn || b.finished) return;
+
+        const pCard = b.playerDeck[b.playerActive];
+        const eCard = b.enemyDeck[b.enemyActive];
+
+        let pAtk = calculateDamage(pCard, eCard);
+        eCard.currentHp -= pAtk.dmg;
+        b.log.push(`Вы: ${pCard.name} использует "${pCard.attackName || 'Атака'}" на ${pAtk.dmg} урона!${pAtk.msg}`);
+
+        if (eCard.currentHp <= 0) {
+            b.log.push(`Противник: ${eCard.name} побежден!`);
+            b.enemyActive++;
+            if (b.enemyActive >= b.enemyDeck.length) {
+                endBattle(true);
+                return;
+            } else {
+                b.log.push(`Противник выпускает ${b.enemyDeck[b.enemyActive].name}!`);
+            }
+        }
+
+        b.isPlayerTurn = false;
+        renderBattle();
+
+        setTimeout(() => { enemyTurn(); }, 1000);
+    }
+
+    function enemyTurn() {
+        const b = state.battle;
+        if (b.finished) return;
+
+        const pCard = b.playerDeck[b.playerActive];
+        const eCard = b.enemyDeck[b.enemyActive];
+
+        let eAtk = calculateDamage(eCard, pCard);
+        pCard.currentHp -= eAtk.dmg;
+        b.log.push(`Противник: ${eCard.name} использует "${eCard.attackName || 'Атака'}" на ${eAtk.dmg} урона!${eAtk.msg}`);
+
+        if (pCard.currentHp <= 0) {
+            b.log.push(`Вы: ${pCard.name} побежден!`);
+            b.playerActive++;
+            if (b.playerActive >= b.playerDeck.length) {
+                endBattle(false);
+                return;
+            } else {
+                b.log.push(`Выберите следующую карту!`);
+                b.isPlayerTurn = true;
+                renderBattle();
+                return;
+            }
+        }
+
+        b.isPlayerTurn = true;
+        renderBattle();
+    }
+
+    function switchCard(index) {
+        const b = state.battle;
+        b.playerActive = index;
+        b.log.push(`Вы выпускаете ${b.playerDeck[index].name}!`);
+        b.isPlayerTurn = false;
+        renderBattle();
+        
+        setTimeout(() => { enemyTurn(); }, 1000);
+    }
+
+    function endBattle(isWin) {
+        const b = state.battle;
+        b.finished = true;
+        if (isWin) {
+            state.coins += 600;
+            b.log.push("🎉 ПОБЕДА! Вы получаете 600 монет.");
+        } else {
+            state.coins += 100;
+            b.log.push("💀 ПОРАЖЕНИЕ. Утешительный приз: 100 монет.");
+        }
+        updateUI();
+        renderBattle();
+    }
+
+    updateUI();
+    showScreen('shop');
+</script>
+</body>
+</html>

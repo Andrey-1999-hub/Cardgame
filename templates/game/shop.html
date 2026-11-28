@@ -1,0 +1,212 @@
+{% extends 'game/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="shop-center">
+    <h1>🎴 Магазин</h1>
+    
+    <!-- Вкладки -->
+    <div class="shop-tabs">
+        <button class="tab-btn active" onclick="switchTab('booster')">📦 Бустеры (50 💰)</button>
+        <button class="tab-btn" onclick="switchTab('case')">🔑 Кейсы (10 💰)</button>
+    </div>
+
+    <!-- Раздел БУСТЕРОВ -->
+    <div id="tab-booster" class="shop-section active">
+        <p>В каждом бустере 4 карты. Классический способ пополнения коллекции!</p>
+        <div class="booster-stage">
+            <div class="booster-pack skin-{{ skin|default:'classic' }}" id="booster-pack" onclick="openBooster()">
+                <div class="booster-label">BOOSTER<br><div class="booster-price">50 💰</div></div>
+            </div>
+        </div>
+        <button class="btn" id="booster-btn" onclick="openBooster()" {% if coins < 50 %}disabled{% endif %}>
+            ✨ Открыть бустер
+        </button>
+        <div id="booster-result" style="margin-top: 30px;"></div>
+    </div>
+
+    <!-- Раздел КЕЙСОВ (CS:GO РУЛЕТКА) -->
+    <div id="tab-case" class="shop-section" style="display: none;">
+        <p>Испытай удачу! Крути рулетку и выбивай редкие карты с эффектной анимацией.</p>
+        
+        <div class="roulette-wrapper">
+            <div class="roulette-container" id="roulette-container">
+                <div class="roulette-marker"></div>
+                <div class="roulette-strip" id="roulette-strip">
+                    <!-- Сюда JS будет генерировать карты -->
+                </div>
+            </div>
+        </div>
+        
+        <button class="btn" id="case-btn" onclick="openCase()" {% if coins < 10 %}disabled{% endif %} style="margin-top: 20px; font-size: 1.3em; padding: 15px 40px;">
+            🔑 Открыть кейс (10 💰)
+        </button>
+        
+        <div id="case-result" style="margin-top: 30px;"></div
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ===== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ (должны быть в самом начале!) =====
+const typeEmojis = { fire: '', water: '💧', grass: '🌿', electric: '⚡', ice: '❄️', dark: '🌑', light: '✨', earth: '🪨' };
+
+function getRarityName(r) {
+    return { common: 'Обычная', rare: 'Редкая', epic: 'Эпическая', legendary: 'Легендарная' }[r] || r;
+}
+
+function getRandomDummyCard() {
+    const rarities = ['common', 'common', 'common', 'rare', 'rare', 'epic'];
+    const types = ['fire', 'water', 'grass', 'electric', 'ice', 'dark', 'light', 'earth'];
+    const r = rarities[Math.floor(Math.random() * rarities.length)];
+    const t = types[Math.floor(Math.random() * types.length)];
+    return { 
+        name: '???', 
+        type: t, 
+        rarity: r, 
+        image: '',
+        hp: 0,
+        atk: 0,
+        attack_name: ''
+    };
+}
+
+// ===== ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК =====
+function switchTab(tab) {
+    document.querySelectorAll('.shop-section').forEach(el => el.style.display = 'none');
+    document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+    
+    document.getElementById(`tab-${tab}`).style.display = 'block';
+    event.target.classList.add('active');
+}
+
+// ===== ЛОГИКА БУСТЕРА =====
+async function openBooster() {
+    const btn = document.getElementById('booster-btn');
+    const pack = document.getElementById('booster-pack');
+    const resultDiv = document.getElementById('booster-result');
+    
+    btn.disabled = true;
+    pack.classList.add('shaking');
+    setTimeout(() => { pack.classList.remove('shaking'); pack.classList.add('bursting'); }, 1500);
+    
+    const result = await api("{% url 'open_booster' %}");
+    
+    setTimeout(() => {
+        pack.classList.remove('bursting');
+        if (result.error) { alert(result.error); btn.disabled = false; return; }
+        
+        if (result.coins !== undefined) document.getElementById('coins-display').textContent = result.coins;
+        
+        let html = '<h2 style="text-align:center;">✨ Вы получили новые карты! ✨</h2><div class="cards-grid" style="justify-items:center;">';
+        result.cards.forEach((c, i) => {
+            html += `<div class="reveal-card ${c.rarity}" style="transition-delay: ${i * 0.3}s;">
+                <div class="pokemon-card ${c.type}">
+                    <div class="card-header"><span class="card-title">${c.name}</span><span class="card-hp">${c.hp}</span></div>
+                    <div class="card-image-box">${c.image ? `<img src="${c.image}">` : '<div class="emoji-art"></div>'}</div>
+                    <div class="card-type-line"><span>${getRarityName(c.rarity)}</span></div>
+                    <div class="card-attacks"><div class="attack-row"><span class="attack-name">${c.attack_name}</span><span class="attack-dmg">${c.atk}</span></div></div>
+                    <span class="rarity-badge rarity-${c.rarity}">${getRarityName(c.rarity)}</span>
+                </div>
+            </div>`;
+        });
+        html += '</div><div style="text-align:center; margin-top:30px;"><button class="btn" onclick="location.reload()">Продолжить</button></div>';
+        resultDiv.innerHTML = html;
+        setTimeout(() => document.querySelectorAll('.reveal-card').forEach(el => el.classList.add('revealed')), 100);
+    }, 2200);
+}
+
+// ===== ГЕНЕРАЦИЯ ЛЕНТЫ С КАРТИНКАМИ =====
+function generateRouletteStrip(rouletteCards) {
+    const strip = document.getElementById('roulette-strip');
+    strip.innerHTML = '';
+    strip.style.transition = 'none';
+    strip.style.transform = 'translateX(0px)';
+    
+    for (let i = 0; i < rouletteCards.length; i++) {
+        const card = rouletteCards[i];
+        
+        const cardEl = document.createElement('div');
+        cardEl.className = `roulette-card rarity-${card.rarity}`;
+        
+        // Показываем картинку если есть, иначе эмодзи
+        const imageContent = card.image && card.image.trim() !== '' 
+            ? `<img src="${card.image}" alt="${card.name}" onerror="this.style.display='none'; this.parentElement.innerHTML='${typeEmojis[card.type] || '🎴'}';">`
+            : (typeEmojis[card.type] || '🎴');
+        
+        cardEl.innerHTML = `
+            <div class="rc-image">${imageContent}</div>
+            <div class="rc-name">${card.name}</div>
+            <div class="rc-rarity">${getRarityName(card.rarity)}</div>
+        `;
+        strip.appendChild(cardEl);
+    }
+}
+
+// ===== ОТКРЫТИЕ КЕЙСА =====
+async function openCase() {
+    const btn = document.getElementById('case-btn');
+    const resultDiv = document.getElementById('case-result');
+    btn.disabled = true;
+    resultDiv.innerHTML = '<p style="color:#ffd700; font-size:1.2em;"> Крутим рулетку...</p>';
+    
+    const result = await api("{% url 'open_case' %}");
+    if (result.error) {
+        alert(result.error);
+        btn.disabled = false;
+        resultDiv.innerHTML = '';
+        return;
+    }
+    
+    document.getElementById('coins-display').textContent = result.coins;
+    
+    // Генерируем ленту из полученных карт
+    generateRouletteStrip(result.roulette_cards);
+    
+    setTimeout(() => {
+        const container = document.getElementById('roulette-container');
+        const strip = document.getElementById('roulette-strip');
+        const containerWidth = container.offsetWidth;
+        
+        const cardWidth = 120;
+        const cardMargin = 20;
+        const cardTotalWidth = cardWidth + cardMargin;
+        const winIndex = 45;
+        
+        const cardStartPos = winIndex * cardTotalWidth;
+        const targetPosition = -(cardStartPos + cardWidth / 2);
+        const randomJitter = Math.floor(Math.random() * 40) - 20;
+        const finalPosition = targetPosition + randomJitter;
+        
+        console.log(`🎯 Win index: ${winIndex}, Card start: ${cardStartPos}, Target: ${targetPosition}, Final: ${finalPosition}`);
+        
+        strip.style.transition = 'transform 6.5s cubic-bezier(0.15, 0.9, 0.3, 1)';
+        strip.style.transform = `translateX(${finalPosition}px)`;
+    }, 100);
+    
+    setTimeout(() => {
+        const c = result.card;
+        const imageHTML = c.image && c.image.trim() !== '' 
+            ? `<img src="${c.image}" alt="${c.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">` +
+              `<div class="emoji-art" style="display:none; font-size:4em;">${typeEmojis[c.type]}</div>`
+            : `<div class="emoji-art" style="font-size:4em;">${typeEmojis[c.type]}</div>`;
+        
+        resultDiv.innerHTML = `
+            <div class="reveal-card ${c.rarity} revealed" style="display:inline-block;">
+                <h3 style="color:#ffd700; margin-bottom:10px; text-align:center;">🎉 ВЫ ВЫБИЛИ: ${c.name}!</h3>
+                <div class="pokemon-card ${c.type}" style="margin:0 auto;">
+                    <div class="card-header"><span class="card-title">${c.name}</span><span class="card-hp">${c.hp}</span></div>
+                    <div class="card-image-box">${imageHTML}</div>
+                    <div class="card-type-line"><span>${getRarityName(c.rarity)}</span></div>
+                    <div class="card-attacks"><div class="attack-row"><span class="attack-name">${c.attack_name}</span><span class="attack-dmg">${c.atk}</span></div></div>
+                    <span class="rarity-badge rarity-${c.rarity}">${getRarityName(c.rarity)}</span>
+                </div>
+                <button class="btn" onclick="location.reload()" style="margin-top:20px;">Забрать и продолжить</button>
+            </div>
+        `;
+        btn.disabled = false;
+    }, 6700);
+}
+</script>
+{% endblock %}

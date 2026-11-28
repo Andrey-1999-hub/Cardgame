@@ -1,0 +1,152 @@
+{% extends 'game/base.html' %}
+
+{% block content %}
+<h2>🎯 Сборка колоды (выберите 5 карт для игры)</h2>
+
+<div class="deck-info">
+    <h3>Ваша колода: <span id="deck-count">{{ deck_slots|length }}</span> / 5 карт</h3>
+    <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;" id="deck-preview">
+        {% for pos, card in deck_slots.items %}
+        <div class="pokemon-card {{ card.card.type }} mini-card" onclick="toggleCard('{{ card.uid }}')" style="cursor:pointer;">
+            <div class="card-header">
+                <span class="card-title">{{ card.card.name }}</span>
+                <span class="card-hp">{{ card.card.hp }}</span>
+            </div>
+            <div class="card-image-box">
+                {% if card.card.image %}
+                    <img src="{{ card.card.image }}" alt="{{ card.card.name }}" 
+                         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                    <div class="emoji-art" style="display:none;">
+                        {% if card.card.type == 'fire' %}🔥
+                        {% elif card.card.type == 'water' %}💧
+                        {% elif card.card.type == 'grass' %}🌿
+                        {% elif card.card.type == 'electric' %}⚡
+                        {% elif card.card.type == 'ice' %}❄️
+                        {% elif card.card.type == 'dark' %}🌑
+                        {% elif card.card.type == 'light' %}✨
+                        {% elif card.card.type == 'earth' %}🪨
+                        {% else %}🎴{% endif %}
+                    </div>
+                {% else %}
+                    <div class="emoji-art">
+                        {% if card.card.type == 'fire' %}🔥
+                        {% elif card.card.type == 'water' %}
+                        {% elif card.card.type == 'grass' %}🌿
+                        {% elif card.card.type == 'electric' %}⚡
+                        {% elif card.card.type == 'ice' %}❄️
+                        {% elif card.card.type == 'dark' %}🌑
+                        {% elif card.card.type == 'light' %}✨
+                        {% elif card.card.type == 'earth' %}🪨
+                        {% else %}🎴{% endif %}
+                    </div>
+                {% endif %}
+            </div>
+            <div class="card-type-line">
+                <span>{{ card.card.get_type_display }}</span>
+                <span>{{ card.card.get_rarity_display }}</span>
+            </div>
+            <div class="card-attacks">
+                <div class="attack-row">
+                    <span class="attack-name">{{ card.card.attack_name }}</span>
+                    <span class="attack-dmg">{{ card.card.atk }}</span>
+                </div>
+            </div>
+            <span class="rarity-badge rarity-{{ card.card.rarity }}">{{ card.card.get_rarity_display }}</span>
+        </div>
+        {% endfor %}
+        {% for i in "12345" %}
+            {% if forloop.counter > deck_slots|length %}
+            <div style="width:140px; height:200px; border:2px dashed #555; display:inline-block; margin:5px; line-height:200px; text-align:center; color:#777; border-radius:12px; font-size:0.7em;">Пусто</div>
+            {% endif %}
+        {% endfor %}
+    </div>
+    <br>
+    <button class="btn btn-secondary" onclick="clearDeck()">Очистить колоду</button>
+</div>
+
+<div class="warning-box">
+    ⚠️ <strong>Внимание!</strong> В игре на кону ваши карты. Если противник перевернёт вашу карту — она <strong>исчезнет из коллекции</strong> навсегда! Зато вы можете забрать карты противника.
+</div>
+
+<p style="text-align:center; color:#aaa;">Нажмите на карту, чтобы добавить/убрать из колоды</p>
+
+{% if cards %}
+<div class="cards-grid">
+    {% for pc in cards %}
+    <div class="pokemon-card {{ pc.card.type }} {% if pc.uid in deck_uids %}selected{% endif %}" 
+         onclick="toggleCard('{{ pc.uid }}')" id="card-{{ pc.uid }}">
+        <div class="card-header">
+            <span class="card-title">{{ pc.card.name }}</span>
+            <span class="card-hp">{{ pc.card.hp }}</span>
+        </div>
+        <div class="card-image-box">
+            {% if pc.card.image %}
+                <img src="{{ pc.card.image }}" alt="{{ pc.card.name }}" 
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <div class="emoji-art" style="display:none;">
+                    {% if pc.card.type == 'fire' %}🔥
+                    {% elif pc.card.type == 'water' %}💧
+                    {% elif pc.card.type == 'grass' %}🌿
+                    {% elif pc.card.type == 'electric' %}⚡
+                    {% elif pc.card.type == 'ice' %}❄️
+                    {% elif pc.card.type == 'dark' %}🌑
+                    {% elif pc.card.type == 'light' %}✨
+                    {% elif pc.card.type == 'earth' %}
+                    {% else %}🎴{% endif %}
+                </div>
+            {% else %}
+                <div class="emoji-art">
+                    {% if pc.card.type == 'fire' %}
+                    {% elif pc.card.type == 'water' %}💧
+                    {% elif pc.card.type == 'grass' %}🌿
+                    {% elif pc.card.type == 'electric' %}⚡
+                    {% elif pc.card.type == 'ice' %}❄️
+                    {% elif pc.card.type == 'dark' %}🌑
+                    {% elif pc.card.type == 'light' %}✨
+                    {% elif pc.card.type == 'earth' %}🪨
+                    {% else %}{% endif %}
+                </div>
+            {% endif %}
+        </div>
+        <div class="card-type-line">
+            <span>{{ pc.card.get_type_display }}</span>
+            <span>{{ pc.card.get_rarity_display }}</span>
+        </div>
+        <div class="card-attacks">
+            <div class="attack-row">
+                <span class="attack-name">{{ pc.card.attack_name }}</span>
+                <span class="attack-dmg">{{ pc.card.atk }}</span>
+            </div>
+        </div>
+        <span class="rarity-badge rarity-{{ pc.card.rarity }}">{{ pc.card.get_rarity_display }}</span>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<p style="text-align:center;">У вас пока нет карт. Откройте бустер в магазине!</p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function toggleCard(uid) {
+    const result = await api("{% url 'toggle_deck' %}", { uid: uid });
+    if (result.status === 'ok') {
+        location.reload();
+    } else if (result.error) {
+        alert(result.error);
+    }
+}
+
+async function clearDeck() {
+    if (!confirm('Очистить всю колоду? Все карты будут убраны из колоды.')) return;
+    
+    const result = await api("{% url 'clear_deck' %}");
+    if (result.status === 'ok') {
+        location.reload();
+    } else {
+        alert('Ошибка при очистке колоды');
+    }
+}
+</script>
+{% endblock %}

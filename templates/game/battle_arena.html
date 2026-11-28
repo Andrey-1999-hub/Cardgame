@@ -1,0 +1,307 @@
+{% extends 'game/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="battle-arena">
+    {% if error %}
+    <div class="error-box">
+        <h2>⚠️ {{ error }}</h2>
+        <a href="{% url 'deck' %}" class="btn">Собрать колоду</a>
+    </div>
+    {% else %}
+    <h1>️ Арена Боя</h1>
+    <p>Выбери карту для атаки, затем цель!</p>
+    
+    <div class="battle-field" id="battle-field">
+        <!-- Карты бота (сверху) -->
+        <div class="battle-side bot-side">
+            <h3>🤖 Противник</h3>
+            <div class="cards-row" id="bot-cards"></div>
+        </div>
+        
+        <!-- Центр поля боя -->
+        <div class="battle-center">
+            <div class="vs-indicator">VS</div>
+            <div class="battle-log" id="battle-log"></div>
+        </div>
+        
+        <!-- Карты игрока (снизу) -->
+        <div class="battle-side player-side">
+            <h3>👤 Ты</h3>
+            <div class="cards-row" id="player-cards"></div>
+        </div>
+    </div>
+    
+    <div class="battle-controls">
+        <button class="btn" id="start-battle-btn" onclick="startBattle()">⚔️ Начать бой!</button>
+        <div id="selection-info" style="display:none;">
+            <p>Выбрана атакующая карта: <strong id="selected-attacker">-</strong></p>
+            <p>Теперь выбери цель!</p>
+        </div>
+    </div>
+    
+    <!-- Эффекты -->
+    <div id="effects-container"></div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+let battleState = {
+    playerCards: [],
+    botCards: [],
+    selectedAttacker: null,
+    isAnimating: false,
+    gameOver: false,
+};
+
+const typeEmojis = { fire: '🔥', water: '💧', grass: '🌿', electric: '⚡', ice: '❄️', dark: '', light: '✨', earth: '' };
+const typeColors = { fire: '#e74c3c', water: '#3498db', grass: '#27ae60', electric: '#f1c40f', ice: '#74b9ff', dark: '#2c3e50', light: '#f39c12', earth: '#795548' };
+
+function renderCard(card, isPlayer, isDead = false) {
+    const hpPercent = (card.hp / card.max_hp) * 100;
+    const hpColor = hpPercent > 50 ? '#27ae60' : hpPercent > 25 ? '#f39c12' : '#e74c3c';
+    
+    return `
+        <div class="battle-card ${isPlayer ? 'player' : 'bot'} ${isDead ? 'dead' : ''} ${card.type}" 
+             data-id="${card.id}" 
+             onclick="${isPlayer ? `selectAttacker('${card.id}')` : `selectTarget('${card.id}')`}">
+            <div class="card-hp-bar">
+                <div class="card-hp-fill" style="width: ${hpPercent}%; background: ${hpColor};"></div>
+                <span class="card-hp-text">${card.hp}/${card.max_hp}</span>
+            </div>
+            <div class="card-image">
+                ${card.image ? `<img src="${card.image}" alt="${card.name}">` : `<div class="emoji">${typeEmojis[card.type]}</div>`}
+            </div>
+            <div class="card-name">${card.name}</div>
+            <div class="card-type">${typeEmojis[card.type]} ${card.type}</div>
+            ${isDead ? '<div class="dead-overlay">💀</div>' : ''}
+        </div>
+    `;
+}
+
+function renderBattlefield() {
+    const playerContainer = document.getElementById('player-cards');
+    const botContainer = document.getElementById('bot-cards');
+    
+    playerContainer.innerHTML = battleState.playerCards.map(c => 
+        renderCard(c, true, c.hp <= 0)
+    ).join('');
+    
+    botContainer.innerHTML = battleState.botCards.map(c => 
+        renderCard(c, false, c.hp <= 0)
+    ).join('');
+}
+
+async function startBattle() {
+    document.getElementById('start-battle-btn').style.display = 'none';
+    document.getElementById('selection-info').style.display = 'block';
+    
+    const result = await api("{% url 'start_battle_arena' %}");
+    
+    if (result.error) {
+        alert(result.error);
+        return;
+    }
+    
+    battleState.playerCards = result.player_cards;
+    battleState.botCards = result.bot_cards;
+    
+    renderBattlefield();
+    addLog('⚔️ Бой начался!');
+}
+
+function selectAttacker(cardId) {
+    if (battleState.isAnimating || battleState.gameOver) return;
+    
+    const card = battleState.playerCards.find(c => c.id === cardId);
+    if (!card || card.hp <= 0) return;
+    
+    // Снимаем выделение со всех
+    document.querySelectorAll('.battle-card.player').forEach(el => el.classList.remove('selected'));
+    
+    // Выделяем выбранную
+    document.querySelector(`.battle-card.player[data-id="${cardId}"]`).classList.add('selected');
+    
+    battleState.selectedAttacker = cardId;
+    document.getElementById('selected-attacker').textContent = card.name;
+}
+
+async function selectTarget(cardId) {
+    if (battleState.isAnimating || battleState.gameOver || !battleState.selectedAttacker) return;
+    
+    const card = battleState.botCards.find(c => c.id === cardId);
+    if (!card || card.hp <= 0) return;
+    
+    battleState.isAnimating = true;
+    
+    // Анимация атаки
+    await performAttack(battleState.selectedAttacker, cardId);
+    
+    battleState.isAnimating = false;
+    battleState.selectedAttacker = null;
+    
+    document.querySelectorAll('.battle-card.player').forEach(el => el.classList.remove('selected'));
+    document.getElementById('selection-info').style.display = 'none';
+    
+    if (battleState.gameOver) {
+        setTimeout(() => showGameOver(), 1000);
+    }
+}
+
+async function performAttack(attackerId, targetId) {
+    const result = await api("{% url 'battle_attack' %}", {
+        attacker_id: attackerId,
+        target_id: targetId,
+    });
+    
+    if (result.error) {
+        alert(result.error);
+        battleState.isAnimating = false;
+        return;
+    }
+    
+    // Анимация атаки
+    const attackerEl = document.querySelector(`.battle-card.player[data-id="${attackerId}"]`);
+    const targetEl = document.querySelector(`.battle-card.bot[data-id="${targetId}"]`);
+    
+    // Эффект атаки
+    createAttackEffect(attackerEl, targetEl, result.damage, result.is_critical, result.type_advantage);
+    
+    // Обновляем состояние
+    battleState.playerCards = result.player_cards;
+    battleState.botCards = result.bot_cards;
+    battleState.gameOver = result.game_over;
+    
+    // Обновляем лог
+    result.log.forEach(msg => addLog(msg));
+    
+    // Перерисовываем через 1 сек
+    setTimeout(() => {
+        renderBattlefield();
+        
+        // Если бот атаковал в ответ
+        if (result.bot_response) {
+            setTimeout(() => {
+                const botAttacker = document.querySelector(`.battle-card.bot[data-id="${result.bot_response.attacker.id}"]`);
+                const playerTarget = document.querySelector(`.battle-card.player[data-id="${result.bot_response.target.id}"]`);
+                createAttackEffect(botAttacker, playerTarget, result.bot_response.damage, result.bot_response.is_critical, result.bot_response.type_advantage);
+                
+                setTimeout(() => renderBattlefield(), 1000);
+            }, 1500);
+        }
+    }, 1000);
+}
+
+function createAttackEffect(attackerEl, targetEl, damage, isCritical, typeAdvantage) {
+    const effectsContainer = document.getElementById('effects-container');
+    
+    // Получаем координаты
+    const attackerRect = attackerEl.getBoundingClientRect();
+    const targetRect = targetEl.getBoundingClientRect();
+    
+    // Создаём летящую карту
+    const flyingCard = document.createElement('div');
+    flyingCard.className = 'flying-attack-card';
+    flyingCard.innerHTML = attackerEl.innerHTML;
+    flyingCard.style.left = attackerRect.left + 'px';
+    flyingCard.style.top = attackerRect.top + 'px';
+    flyingCard.style.width = attackerRect.width + 'px';
+    flyingCard.style.height = attackerRect.height + 'px';
+    effectsContainer.appendChild(flyingCard);
+    
+    // Анимация полёта
+    setTimeout(() => {
+        flyingCard.style.left = targetRect.left + 'px';
+        flyingCard.style.top = targetRect.top + 'px';
+        flyingCard.style.transform = 'scale(1.2)';
+    }, 50);
+    
+    // Эффект удара
+    setTimeout(() => {
+        flyingCard.remove();
+        
+        // Вспышка урона
+        const damageNumber = document.createElement('div');
+        damageNumber.className = `damage-number ${isCritical ? 'critical' : ''}`;
+        damageNumber.textContent = `-${damage}`;
+        damageNumber.style.left = (targetRect.left + targetRect.width / 2) + 'px';
+        damageNumber.style.top = targetRect.top + 'px';
+        effectsContainer.appendChild(damageNumber);
+        
+        // Тряска цели
+        targetEl.classList.add('shake');
+        setTimeout(() => targetEl.classList.remove('shake'), 500);
+        
+        // Частицы в зависимости от типа
+        const attackerType = attackerEl.classList[2]; // fire, water, etc.
+        createParticles(targetRect.left + targetRect.width / 2, targetRect.top + targetRect.height / 2, attackerType);
+        
+        setTimeout(() => damageNumber.remove(), 1500);
+    }, 600);
+}
+
+function createParticles(x, y, type) {
+    const effectsContainer = document.getElementById('effects-container');
+    const particleCount = 15;
+    const colors = {
+        fire: ['#e74c3c', '#f39c12', '#e67e22'],
+        water: ['#3498db', '#2980b9', '#74b9ff'],
+        grass: ['#27ae60', '#2ecc71', '#229954'],
+        electric: ['#f1c40f', '#f39c12', '#e67e22'],
+        ice: ['#74b9ff', '#0984e3', '#dfe6e9'],
+        dark: ['#2c3e50', '#34495e', '#7f8c8d'],
+        light: ['#f39c12', '#f1c40f', '#fdcb6e'],
+        earth: ['#795548', '#8d6e63', '#a1887f'],
+    };
+    
+    const particleColors = colors[type] || ['#e74c3c'];
+    
+    for (let i = 0; i < particleCount; i++) {
+        const particle = document.createElement('div');
+        particle.className = 'particle';
+        particle.style.left = x + 'px';
+        particle.style.top = y + 'px';
+        particle.style.background = particleColors[Math.floor(Math.random() * particleColors.length)];
+        
+        const angle = (Math.PI * 2 * i) / particleCount;
+        const distance = 50 + Math.random() * 50;
+        const tx = Math.cos(angle) * distance;
+        const ty = Math.sin(angle) * distance;
+        
+        particle.style.setProperty('--tx', `${tx}px`);
+        particle.style.setProperty('--ty', `${ty}px`);
+        
+        effectsContainer.appendChild(particle);
+        
+        setTimeout(() => particle.remove(), 800);
+    }
+}
+
+function addLog(message) {
+    const log = document.getElementById('battle-log');
+    const entry = document.createElement('div');
+    entry.className = 'log-entry';
+    entry.textContent = message;
+    log.appendChild(entry);
+    log.scrollTop = log.scrollHeight;
+}
+
+function showGameOver() {
+    const result = battleState.gameOver;
+    const winner = battleState.playerCards.some(c => c.hp > 0) ? 'player' : 'bot';
+    
+    const overlay = document.createElement('div');
+    overlay.className = 'game-over-overlay';
+    overlay.innerHTML = `
+        <div class="game-over-content">
+            <h2>${winner === 'player' ? ' ПОБЕДА!' : ' ПОРАЖЕНИЕ'}</h2>
+            ${winner === 'player' ? '<p>Награда: 50 💰</p>' : ''}
+            <button class="btn" onclick="location.reload()">Вернуться</button>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+}
+</script>
+{% endblock %}

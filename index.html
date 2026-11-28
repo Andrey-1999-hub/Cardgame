@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Аркана Клинков — карточная битва</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#1a1a2e;
+  --bg-soft:#22223f;
+  --panel:#242447;
+  --gold:#f0c040;
+  --gold-dim:#8a6d24;
+  --blue:#4a90d9;
+  --text:#e9e6f4;
+  --text-dim:#a7a3c4;
+  --danger:#e05a5a;
+  --ok:#5ad18a;
+  --common:#9ea0b0;
+  --uncommon:#4caf6f;
+  --rare:#4a90d9;
+  --epic:#a45de0;
+  --legendary:#f0c040;
+  --radius:14px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    radial-gradient(circle at 15% 10%, rgba(74,144,217,0.14), transparent 40%),
+    radial-gradient(circle at 85% 90%, rgba(240,192,64,0.10), transparent 45%),
+    var(--bg);
+  color:var(--text);
+  font-family:'Inter', system-ui, sans-serif;
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,.display{font-family:'Cinzel', serif;}
+button{font-family:inherit;}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:#3a3a63;border-radius:8px;}
+::-webkit-scrollbar-track{background:transparent;}
+
+/* ---------- layout shell ---------- */
+.app{max-width:1180px;margin:0 auto;padding:20px 18px 60px;}
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:12px 18px;margin-bottom:22px;
+  background:linear-gradient(180deg, rgba(36,36,71,0.9), rgba(26,26,46,0.7));
+  border:1px solid rgba(240,192,64,0.18);
+  border-radius:var(--radius);
+}
+.brand{display:flex;align-items:center;gap:10px;cursor:pointer;}
+.brand .crest{font-size:26px;filter:drop-shadow(0 0 6px rgba(240,192,64,0.5));}
+.brand .name{font-family:'Cinzel',serif;font-weight:700;letter-spacing:0.5px;font-size:19px;color:var(--gold);}
+.topbar .stats{display:flex;gap:18px;font-size:13px;color:var(--text-dim);}
+.topbar .stats b{color:var(--text);}
+.nav-mini{display:flex;gap:8px;}
+.nav-mini button{
+  background:transparent;border:1px solid rgba(255,255,255,0.12);color:var(--text-dim);
+  padding:7px 12px;border-radius:8px;font-size:13px;cursor:pointer;transition:all .15s;
+}
+.nav-mini button:hover, .nav-mini button.active{border-color:var(--gold);color:var(--gold);background:rgba(240,192,64,0.08);}
+
+.screen{display:none;animation:fadeIn .35s ease;}
+.screen.active{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+
+/* ---------- lobby ---------- */
+.hero{
+  text-align:center;padding:40px 20px 34px;border-radius:var(--radius);
+  background:linear-gradient(160deg, rgba(74,144,217,0.10), rgba(240,192,64,0.06));
+  border:1px solid rgba(255,255,255,0.06);
+  margin-bottom:24px;
+}
+.hero h1{font-size:clamp(28px,4vw,42px);margin:0 0 8px;color:var(--gold);text-shadow:0 0 20px rgba(240,192,64,0.25);}
+.hero p{color:var(--text-dim);margin:0;font-size:15px;}
+.lobby-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;}
+.lobby-card{
+  background:var(--panel);border:1px solid rgba(255,255,255,0.07);border-radius:var(--radius);
+  padding:22px 20px;cursor:pointer;transition:transform .18s, border-color .18s, box-shadow .18s;
+  display:flex;flex-direction:column;gap:8px;
+}
+.lobby-card:hover{transform:translateY(-4px);border-color:var(--gold-dim);box-shadow:0 10px 24px rgba(0,0,0,0.35);}
+.lobby-card .ic{font-size:30px;}
+.lobby-card h3{margin:0;font-size:17px;color:var(--text);}
+.lobby-card p{margin:0;font-size:13px;color:var(--text-dim);line-height:1.4;}
+.lobby-card .badge{align-self:flex-start;font-size:11px;padding:3px 8px;border-radius:20px;background:rgba(240,192,64,0.14);color:var(--gold);}
+
+/* ---------- buttons ---------- */
+.btn{
+  background:linear-gradient(160deg, var(--gold), #c99420);
+  color:#241c04;border:none;padding:10px 18px;border-radius:9px;font-weight:700;
+  font-size:14px;cursor:pointer;transition:transform .12s, box-shadow .12s;
+}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(240,192,64,0.25);}
+.btn:disabled{opacity:0.35;cursor:not-allowed;transform:none;box-shadow:none;}
+.btn.secondary{background:transparent;border:1px solid var(--blue);color:var(--blue);}
+.btn.secondary:hover{background:rgba(74,144,217,0.1);}
+.btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.15);color:var(--text-dim);}
+.btn.ghost:hover{border-color:var(--text-dim);color:var(--text);}
+.btn.danger{background:linear-gradient(160deg, #e05a5a, #a83232);color:#fff;}
+
+/* ---------- section header ---------- */
+.section-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;}
+.section-head h2{margin:0;font-size:22px;color:var(--gold);}
+.back-link{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:13px;padding:0;}
+.back-link:hover{color:var(--gold);}
+
+/* ---------- collection ---------- */
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;align-items:center;}
+.filters input[type=text]{
+  background:var(--bg-soft);border:1px solid rgba(255,255,255,0.1);color:var(--text);
+  padding:8px 12px;border-radius:8px;font-size:13px;min-width:180px;
+}
+.chip{
+  background:var(--bg-soft);border:1px solid rgba(255,255,255,0.1);color:var(--text-dim);
+  padding:6px 12px;border-radius:20px;font-size:12px;cursor:pointer;transition:all .15s;
+}
+.chip.active{color:#12101f;font-weight:700;border-color:transparent;}
+.chip[data-r=all].active{background:var(--text);}
+.chip[data-r=common].active{background:var(--common);}
+.chip[data-r=uncommon].active{background:var(--uncommon);}
+.chip[data-r=rare].active{background:var(--rare);}
+.chip[data-r=epic].active{background:var(--epic);}
+.chip[data-r=legendary].active{background:var(--legendary);}
+
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;}
+
+.card{
+  position:relative;background:linear-gradient(165deg, #26264a, #1d1d38);
+  border-radius:14px;padding:8px;cursor:pointer;
+  border:3px solid var(--rarity-color, #666);
+  transition:transform .15s, box-shadow .15s;
+  aspect-ratio:0.68;display:flex;flex-direction:column;
+}
+.card:hover{transform:translateY(-5px) scale(1.02);box-shadow:0 10px 22px rgba(0,0,0,0.4);}
+.card.selected{outline:3px solid var(--gold);outline-offset:2px;}
+.card.legendary{box-shadow:0 0 14px rgba(240,192,64,0.35);}
+.card .rarity-tag{
+  position:absolute;top:6px;right:6px;font-size:9px;padding:2px 6px;border-radius:8px;z-index:2;
+  background:var(--rarity-color,#666);color:#12101f;font-weight:700;letter-spacing:.4px;
+}
+.card .icon{
+  flex:1;min-height:0;margin:2px 0 6px;border-radius:9px;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;font-size:clamp(30px,9vw,44px);
+  background:radial-gradient(circle at 50% 30%, rgba(255,255,255,0.06), rgba(0,0,0,0.25));
+  border:1px solid rgba(255,255,255,0.08);
+  filter:drop-shadow(0 2px 4px rgba(0,0,0,.4));
+}
+.card .icon img, .m-icon img, .mi img, .bc-icon img{display:block;object-fit:cover;background:#000;}
+.card .icon img{width:100%;height:100%;border-radius:8px;}
+.m-icon img{width:120px;height:160px;margin:0 auto;border-radius:12px;}
+.mi img{width:26px;height:34px;border-radius:5px;}
+.bc-icon img{width:30px;height:40px;border-radius:5px;}
+.card .cname{font-size:12px;font-weight:600;text-align:center;line-height:1.2;min-height:28px;flex-shrink:0;}
+.card .stat-row{display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-dim);flex-shrink:0;padding-top:5px;border-top:1px solid rgba(255,255,255,0.06);}
+.card .stat-row span{display:flex;align-items:center;gap:2px;}
+.card .ability-dot{position:absolute;top:6px;left:6px;font-size:12px;z-index:2;}
+.hp-bar-mini{height:4px;border-radius:3px;background:rgba(255,255,255,0.08);margin-top:5px;overflow:hidden;}
+.hp-bar-mini i{display:block;height:100%;background:var(--ok);transition:width .3s;}
+
+.empty-note{color:var(--text-dim);font-size:14px;padding:30px;text-align:center;border:1px dashed rgba(255,255,255,0.12);border-radius:12px;}
+
+/* ---------- modal ---------- */
+.modal-backdrop{
+  position:fixed;inset:0;background:rgba(10,10,20,0.72);backdrop-filter:blur(3px);
+  display:none;align-items:center;justify-content:center;z-index:60;padding:16px;
+}
+.modal-backdrop.active{display:flex;}
+.modal{
+  background:var(--panel);border:1px solid rgba(255,255,255,0.1);border-radius:16px;
+  padding:24px;max-width:380px;width:100%;position:relative;
+  animation:pop .22s ease;
+}
+@keyframes pop{from{transform:scale(0.92);opacity:0;}to{transform:scale(1);opacity:1;}}
+.modal .close-x{position:absolute;top:12px;right:14px;background:none;border:none;color:var(--text-dim);font-size:20px;cursor:pointer;}
+.modal .m-icon{font-size:52px;text-align:center;margin-bottom:6px;}
+.modal .m-name{text-align:center;font-family:'Cinzel',serif;font-size:19px;color:var(--gold);margin-bottom:4px;}
+.modal .m-rarity{text-align:center;font-size:12px;margin-bottom:14px;font-weight:700;letter-spacing:.5px;}
+.modal .m-stats{display:flex;justify-content:space-around;margin-bottom:14px;}
+.modal .m-stats div{text-align:center;}
+.modal .m-stats .val{font-size:20px;font-weight:700;}
+.modal .m-stats .lbl{font-size:11px;color:var(--text-dim);}
+.modal .m-ability{background:rgba(74,144,217,0.08);border:1px solid rgba(74,144,217,0.25);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--text-dim);margin-bottom:14px;}
+.modal .m-ability b{color:var(--blue);}
+.modal .m-actions{display:flex;gap:8px;}
+.modal .m-actions .btn{flex:1;}
+
+/* ---------- battle setup ---------- */
+.setup-wrap{display:grid;grid-template-columns:1fr;gap:20px;}
+.squad-box{background:var(--panel);border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius);padding:16px;}
+.squad-box h3{margin:0 0 10px;font-size:15px;color:var(--text-dim);}
+.squad-slots{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;}
+.slot{width:70px;height:92px;border:2px dashed rgba(255,255,255,0.15);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text-dim);flex-shrink:0;}
+.slot.filled{border-style:solid;padding:4px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;}
+.slot .mi{font-size:24px;}
+.slot .mn{font-size:9px;text-align:center;line-height:1.15;}
+.wager-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:10px;border-top:1px solid rgba(255,255,255,0.06);}
+.wager-select{background:var(--bg-soft);border:1px solid rgba(255,255,255,0.12);color:var(--text);padding:8px 10px;border-radius:8px;font-size:13px;max-width:260px;}
+.mode-toggle{display:flex;gap:8px;margin:16px 0;}
+.mode-toggle label{
+  flex:1;text-align:center;padding:10px;border-radius:9px;border:1px solid rgba(255,255,255,0.1);
+  cursor:pointer;font-size:13px;color:var(--text-dim);transition:all .15s;
+}
+.mode-toggle input{display:none;}
+.mode-toggle input:checked + span{color:var(--gold);}
+.mode-toggle label:has(input:checked){border-color:var(--gold);background:rgba(240,192,64,0.08);}
+
+/* ---------- battle screen ---------- */
+.battlefield{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:start;margin-bottom:16px;}
+.side{background:var(--panel);border-radius:var(--radius);padding:14px;border:1px solid rgba(255,255,255,0.07);}
+.side.player{border-color:rgba(74,144,217,0.35);}
+.side.ai{border-color:rgba(224,90,90,0.3);}
+.side h4{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--text-dim);display:flex;justify-content:space-between;}
+.vs-mark{display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;font-size:22px;color:var(--gold-dim);padding-top:40px;}
+.battle-card{
+  display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;margin-bottom:8px;
+  background:rgba(255,255,255,0.03);border:1px solid var(--rarity-color,#555);
+  transition:all .15s;cursor:default;position:relative;
+}
+.battle-card.selectable{cursor:pointer;}
+.battle-card.selectable:hover{background:rgba(240,192,64,0.08);}
+.battle-card.chosen-attacker{outline:2px solid var(--gold);}
+.battle-card.dead{opacity:0.32;filter:grayscale(1);}
+.battle-card .bc-icon{font-size:26px;flex-shrink:0;}
+.battle-card .bc-info{flex:1;min-width:0;}
+.battle-card .bc-name{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.battle-card .bc-hp-text{font-size:10px;color:var(--text-dim);}
+.battle-card .bc-hpbar{height:5px;border-radius:3px;background:rgba(255,255,255,0.08);overflow:hidden;margin-top:3px;}
+.battle-card .bc-hpbar i{display:block;height:100%;background:linear-gradient(90deg,#5ad18a,#3fa86a);transition:width .35s;}
+.battle-card .bc-hpbar i.low{background:linear-gradient(90deg,#e0a25a,#c9722c);}
+.battle-card .bc-hpbar i.crit{background:linear-gradient(90deg,#e05a5a,#a83232);}
+.battle-card .bc-stats{font-size:10px;color:var(--text-dim);display:flex;gap:6px;}
+@keyframes hitflash{0%{box-shadow:0 0 0 rgba(224,90,90,0);}30%{box-shadow:0 0 16px rgba(224,90,90,0.9);}100%{box-shadow:0 0 0 rgba(224,90,90,0);}}
+.battle-card.hit{animation:hitflash .5s ease;}
+@keyframes shieldflash{0%{box-shadow:0 0 0 rgba(74,144,217,0);}30%{box-shadow:0 0 16px rgba(74,144,217,0.9);}100%{box-shadow:0 0 0 rgba(74,144,217,0);}}
+.battle-card.shielded{animation:shieldflash .5s ease;}
+
+.battle-controls{text-align:center;margin:12px 0;color:var(--text-dim);font-size:13px;min-height:20px;}
+.battle-log{
+  background:#14142a;border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius);
+  padding:12px 14px;height:170px;overflow-y:auto;font-size:12.5px;line-height:1.7;color:var(--text-dim);
+}
+.battle-log div{border-bottom:1px dotted rgba(255,255,255,0.05);padding:3px 0;}
+.battle-log .lg-hit{color:var(--danger);}
+.battle-log .lg-ability{color:var(--blue);}
+.battle-log .lg-win{color:var(--ok);font-weight:700;}
+.battle-log .lg-sys{color:var(--gold);}
+
+.result-panel{
+  text-align:center;padding:34px 20px;border-radius:var(--radius);
+  background:linear-gradient(160deg, rgba(240,192,64,0.08), rgba(74,144,217,0.06));
+  border:1px solid rgba(255,255,255,0.08);margin-top:16px;
+}
+.result-panel h2{margin:0 0 8px;font-size:26px;}
+.result-panel.win h2{color:var(--ok);}
+.result-panel.lose h2{color:var(--danger);}
+.reward-row{display:flex;justify-content:center;gap:14px;margin:18px 0;flex-wrap:wrap;}
+.reward-card{width:120px;animation:openCard .5s ease;}
+@keyframes openCard{from{transform:rotateY(90deg) scale(0.6);opacity:0;}to{transform:rotateY(0) scale(1);opacity:1;}}
+
+/* ---------- boosters / gacha ---------- */
+.pack-tile .ic{font-size:36px;}
+.pack-tile .badge.afford{background:rgba(90,209,138,0.15);color:var(--ok);}
+.pack-tile .badge.cant-afford{background:rgba(224,90,90,0.15);color:var(--danger);}
+.pack-tile .btn{width:100%;margin-top:6px;}
+
+.pack-stage-intro{text-align:center;padding:36px 20px;}
+.pack-stage-intro .big-pack{font-size:90px;margin-bottom:14px;filter:drop-shadow(0 10px 20px rgba(0,0,0,0.5));animation:packFloat 2.4s ease-in-out infinite;}
+@keyframes packFloat{0%,100%{transform:translateY(0) rotate(-2deg);}50%{transform:translateY(-10px) rotate(2deg);}}
+.pack-stage-intro h3{margin:0 0 6px;font-size:20px;color:var(--gold);}
+.pack-stage-intro p{color:var(--text-dim);font-size:13px;margin-bottom:20px;}
+
+.reveal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px;max-width:760px;margin:0 auto;}
+.reveal-slot{aspect-ratio:0.68;perspective:800px;}
+.reveal-slot .flip-inner{
+  position:relative;width:100%;height:100%;transition:transform .6s cubic-bezier(.4,.2,.2,1);
+  transform-style:preserve-3d;
+}
+.reveal-slot.revealed .flip-inner{transform:rotateY(180deg);}
+.reveal-face{
+  position:absolute;inset:0;backface-visibility:hidden;border-radius:14px;
+  display:flex;align-items:center;justify-content:center;
+}
+.reveal-face.back{
+  background:linear-gradient(160deg, #2a2a55, #1a1a30);
+  border:3px solid rgba(240,192,64,0.35);font-size:34px;color:var(--gold-dim);
+}
+.reveal-face.front{transform:rotateY(180deg);}
+.reveal-slot.legendary-hit{animation:legendaryPulse 1s ease-in-out 2;}
+@keyframes legendaryPulse{0%,100%{filter:drop-shadow(0 0 0 rgba(240,192,64,0));}50%{filter:drop-shadow(0 0 22px rgba(240,192,64,0.9));}}
+
+.pack-open-actions{display:flex;justify-content:center;gap:10px;margin-top:26px;flex-wrap:wrap;}
+
+/* ---------- profile ---------- */
+.profile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:22px;}
+.stat-box{background:var(--panel);border-radius:12px;padding:18px;text-align:center;border:1px solid rgba(255,255,255,0.07);}
+.stat-box .num{font-size:26px;font-weight:800;color:var(--gold);font-family:'Cinzel',serif;}
+.stat-box .lbl{font-size:12px;color:var(--text-dim);margin-top:4px;}
+.name-edit{display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:12px;padding:16px;border:1px solid rgba(255,255,255,0.07);margin-bottom:14px;}
+.name-edit input{flex:1;background:var(--bg-soft);border:1px solid rgba(255,255,255,0.12);color:var(--text);padding:9px 12px;border-radius:8px;}
+.leader-row{display:flex;justify-content:space-between;padding:10px 14px;background:var(--panel);border-radius:10px;margin-bottom:6px;border:1px solid rgba(255,255,255,0.06);font-size:13px;}
+.leader-row.me{border-color:var(--gold);background:rgba(240,192,64,0.06);}
+.leader-row .rk{color:var(--text-dim);width:26px;}
+
+.toast{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(10px);
+  background:var(--panel);border:1px solid var(--gold);color:var(--text);
+  padding:11px 20px;border-radius:10px;font-size:13px;z-index:80;opacity:0;
+  transition:all .25s;pointer-events:none;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+.note-storage{font-size:11.5px;color:var(--text-dim);text-align:center;margin-top:26px;opacity:0.7;}
+
+@media(max-width:720px){
+  .battlefield{grid-template-columns:1fr;}
+  .vs-mark{padding-top:0;}
+  .topbar .stats{display:none;}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand" onclick="go('lobby')">
+      <span class="crest">🗡️</span><span class="name">Аркана Клинков</span>
+    </div>
+    <div class="stats">
+      <span>Карт: <b id="tb-cards">0</b></span>
+      <span>💰 <b id="tb-coins">0</b></span>
+      <span>Победы: <b id="tb-wins">0</b></span>
+      <span>Рейтинг: <b id="tb-rating">0</b></span>
+    </div>
+    <div class="nav-mini">
+      <button onclick="go('lobby')" data-nav="lobby">Лобби</button>
+      <button onclick="go('collection')" data-nav="collection">Коллекция</button>
+      <button onclick="go('boosters')" data-nav="boosters">Бустеры</button>
+      <button onclick="go('profile')" data-nav="profile">Профиль</button>
+    </div>
+  </div>
+
+  <!-- LOBBY -->
+  <div class="screen active" id="screen-lobby">
+    <div class="hero">
+      <h1 id="hero-greeting">Добро пожаловать, искатель приключений</h1>
+      <p>Собирайте карты, бросайте вызов сопернику и ставьте лучших бойцов на кон.</p>
+    </div>
+    <div class="lobby-grid">
+      <div class="lobby-card" onclick="go('collection')">
+        <span class="ic">🗂️</span>
+        <h3>Моя коллекция</h3>
+        <p>Просмотр всех карт, фильтры по редкости и поиск.</p>
+        <span class="badge" id="lobby-card-count">0 карт</span>
+      </div>
+      <div class="lobby-card" onclick="go('battle-setup')">
+        <span class="ic">⚔️</span>
+        <h3>Найти бой</h3>
+        <p>Соберите отряд из 3 карт и сразитесь с ИИ-противником.</p>
+        <span class="badge">Ставки картами</span>
+      </div>
+      <div class="lobby-card" onclick="go('boosters')">
+        <span class="ic">📦</span>
+        <h3>Бустеры</h3>
+        <p>Откройте бустер за монеты и получите новые карты.</p>
+        <span class="badge" id="lobby-coin-badge">0 💰</span>
+      </div>
+      <div class="lobby-card" onclick="claimDaily()">
+        <span class="ic">🎁</span>
+        <h3>Ежедневный бонус</h3>
+        <p id="daily-desc">Заберите случайную карту раз в 24 часа.</p>
+        <span class="badge" id="daily-badge">Доступно</span>
+      </div>
+      <div class="lobby-card" onclick="go('profile')">
+        <span class="ic">🏆</span>
+        <h3>Рейтинг</h3>
+        <p>Ваша статистика и место среди легенд арены.</p>
+        <span class="badge" id="lobby-rating-badge">Рейтинг 0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- COLLECTION -->
+  <div class="screen" id="screen-collection">
+    <div class="section-head">
+      <h2>Моя коллекция</h2>
+      <button class="back-link" onclick="go('lobby')">← Назад в лобби</button>
+    </div>
+    <div class="filters">
+      <input type="text" id="search-input" placeholder="Поиск по названию..." oninput="renderCollectionScreen()">
+      <span class="chip active" data-r="all" onclick="setRarityFilter('all')">Все</span>
+      <span class="chip" data-r="common" onclick="setRarityFilter('common')">Обычные</span>
+      <span class="chip" data-r="uncommon" onclick="setRarityFilter('uncommon')">Необычные</span>
+      <span class="chip" data-r="rare" onclick="setRarityFilter('rare')">Редкие</span>
+      <span class="chip" data-r="epic" onclick="setRarityFilter('epic')">Эпические</span>
+      <span class="chip" data-r="legendary" onclick="setRarityFilter('legendary')">Легендарные</span>
+    </div>
+    <div class="card-grid" id="collection-grid"></div>
+  </div>
+
+  <!-- BOOSTERS -->
+  <div class="screen" id="screen-boosters">
+    <div class="section-head">
+      <h2>Бустеры</h2>
+      <button class="back-link" onclick="go('lobby')">← Назад в лобби</button>
+    </div>
+    <p style="color:var(--text-dim);font-size:13px;margin-top:-8px;">Ваш баланс: <b id="boosters-coin-balance" style="color:var(--gold);">0 💰</b> — монеты выдаются за победы в боях и ежедневный бонус.</p>
+    <div class="lobby-grid" id="booster-pack-grid"></div>
+  </div>
+
+  <!-- PACK OPENING -->
+  <div class="screen" id="screen-pack-opening">
+    <div class="section-head">
+      <h2 id="pack-opening-title">Вскрытие бустера</h2>
+      <button class="back-link" onclick="go('boosters')">← Назад к бустерам</button>
+    </div>
+    <div id="pack-opening-stage"></div>
+  </div>
+
+  <!-- BATTLE SETUP -->
+  <div class="screen" id="screen-battle-setup">
+    <div class="section-head">
+      <h2>Собрать отряд для боя</h2>
+      <button class="back-link" onclick="go('lobby')">← Назад в лобби</button>
+    </div>
+    <div class="setup-wrap">
+      <div class="squad-box">
+        <h3>Выберите ровно 3 карты для битвы (нажмите на карту в коллекции ниже)</h3>
+        <div class="squad-slots" id="squad-slots"></div>
+
+        <div class="wager-row">
+          <label style="font-size:13px;color:var(--text-dim);">Ставка (необязательно):</label>
+          <select class="wager-select" id="wager-select" onchange="onWagerChange()">
+            <option value="">Без ставки — бой только за рейтинг</option>
+          </select>
+        </div>
+
+        <div class="mode-toggle">
+          <label><input type="radio" name="battlemode" value="manual" checked onchange="battleMode='manual'"><span>🎮 Ручной бой (сам выбираю атаки)</span></label>
+          <label><input type="radio" name="battlemode" value="auto" onchange="battleMode='auto'"><span>⚡ Автобой (симуляция)</span></label>
+        </div>
+
+        <button class="btn" style="width:100%;margin-top:8px;" id="start-battle-btn" onclick="startBattle()" disabled>Выберите 3 карты</button>
+      </div>
+
+      <div>
+        <div class="filters">
+          <input type="text" id="setup-search" placeholder="Поиск по названию..." oninput="renderSetupGrid()">
+        </div>
+        <div class="card-grid" id="setup-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BATTLE -->
+  <div class="screen" id="screen-battle">
+    <div class="section-head">
+      <h2 id="battle-title">Бой</h2>
+      <button class="back-link" onclick="go('lobby')">← Покинуть арену</button>
+    </div>
+    <div class="battlefield">
+      <div class="side player">
+        <h4><span id="p-name-label">Вы</span><span id="p-wager-tag"></span></h4>
+        <div id="p-squad"></div>
+      </div>
+      <div class="vs-mark">VS</div>
+      <div class="side ai">
+        <h4><span>Соперник (ИИ)</span><span id="ai-wager-tag"></span></h4>
+        <div id="ai-squad"></div>
+      </div>
+    </div>
+    <div class="battle-controls" id="battle-controls">Нажмите «Начать бой», чтобы вступить в сражение.</div>
+    <div style="display:flex;gap:10px;justify-content:center;margin-bottom:14px;flex-wrap:wrap;">
+      <button class="btn" id="begin-btn" onclick="beginBattleSequence()">Начать бой</button>
+    </div>
+    <div class="battle-log" id="battle-log"></div>
+    <div id="result-area"></div>
+  </div>
+
+  <!-- PROFILE -->
+  <div class="screen" id="screen-profile">
+    <div class="section-head">
+      <h2>Профиль и рейтинг</h2>
+      <button class="back-link" onclick="go('lobby')">← Назад в лобби</button>
+    </div>
+    <div class="name-edit">
+      <input type="text" id="name-input" placeholder="Имя игрока">
+      <button class="btn secondary" onclick="saveName()">Сохранить имя</button>
+    </div>
+    <div class="profile-grid">
+      <div class="stat-box"><div class="num" id="pf-games">0</div><div class="lbl">Всего боёв</div></div>
+      <div class="stat-box"><div class="num" id="pf-wins">0</div><div class="lbl">Побед</div></div>
+      <div class="stat-box"><div class="num" id="pf-losses">0</div><div class="lbl">Поражений</div></div>
+      <div class="stat-box"><div class="num" id="pf-cards">0</div><div class="lbl">Карт в коллекции</div></div>
+      <div class="stat-box"><div class="num" id="pf-rating">0</div><div class="lbl">Рейтинг</div></div>
+    </div>
+    <h3 style="color:var(--gold);font-size:16px;">Доска почёта</h3>
+    <div id="leaderboard"></div>
+  </div>
+
+  <div class="note-storage">Прогресс хранится только в памяти этой вкладки и сбросится при перезагрузке страницы (см. пояснение в чате).</div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-backdrop" id="modal-backdrop" onclick="if(event.target===this) closeModal()">
+  <div class="modal" id="modal-body"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   DATA: card templates, rarity metadata
+   ========================================================= */
+const RARITY = {
+  common:    { label:'Обычная',      color:'#9ea0b0', weight:44 },
+  uncommon:  { label:'Необычная',    color:'#4caf6f', weight:30 },
+  rare:      { label:'Редкая',       color:'#4a90d9', weight:16 },
+  epic:      { label:'Эпическая',    color:'#a45de0', weight:7  },
+  legendary: { label:'Легендарная',  color:'#f0c040', weight:3  },
+};
+
+// ability types: shield (periodic damage block), revive (once per battle), auraDebuff (reduce enemy atk at battle start), healOnFirstAttack
+/*
+  КАК ДОБАВИТЬ СВОЮ КАРТУ
+  ------------------------
+  Каждая карта — это объект в массиве CARD_TEMPLATES ниже. Поля:
+    id       — уникальный код карты, например 't25' (не должен повторяться)
+    name     — название карты
+    rarity   — 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
+    icon     — эмодзи-заглушка (используется, если картинка не загрузится или не указана)
+    image    — (необязательно) ссылка на картинку: обычный URL картинки в интернете
+               ИЛИ base64 data-URI вида 'data:image/png;base64,....'
+               Если оставить пустым/убрать это поле — будет использован icon.
+    atk      — атака, обычно 1–10
+    def      — защита, обычно 0–8
+    hp       — здоровье, обычно 10–30
+    ability  — (необязательно) особая способность, см. примеры ниже по файлу
+               {type:'shield', every:3, percent:0.5, name:'...', desc:'...'}      — блок % урона раз в N ударов
+               {type:'revive', percent:0.3, name:'...', desc:'...'}               — воскрешение 1 раз за бой
+               {type:'healOnFirstAttack', amount:5, name:'...', desc:'...'}       — лечение при первой атаке
+               {type:'auraDebuff', amount:2, name:'...', desc:'...'}              — снижает атаку врагов с начала боя
+
+  ПРИМЕР своей карты с картинкой по ссылке:
+    {id:'my01', name:'Мой Герой', rarity:'epic', image:'https://example.com/hero.png', icon:'🦸', atk:8, def:4, hp:24}
+
+  Просто скопируйте одну строку ниже, вставьте свою и измените поля.
+*/
+const CARD_TEMPLATES = [
+  // common
+  {id:'t01', name:'Оруженосец',        rarity:'common', icon:'🗡️', atk:3, def:2, hp:14},
+  {id:'t02', name:'Лучник-новичок',    rarity:'common', icon:'🏹', atk:4, def:1, hp:12},
+  {id:'t03', name:'Ополченец',         rarity:'common', icon:'🌾', atk:2, def:3, hp:16},
+  {id:'t04', name:'Гоблин-разведчик',  rarity:'common', icon:'👺', atk:3, def:1, hp:13},
+  {id:'t05', name:'Болотный слизень',  rarity:'common', icon:'🟢', atk:2, def:2, hp:15},
+  {id:'t06', name:'Городской страж',   rarity:'common', icon:'🛡️', atk:3, def:3, hp:15},
+  // uncommon
+  {id:'t07', name:'Латник',            rarity:'uncommon', icon:'🛡️', atk:4, def:4, hp:18},
+  {id:'t08', name:'Следопыт леса',     rarity:'uncommon', icon:'🌲', atk:5, def:2, hp:16},
+  {id:'t09', name:'Маг-ученик',        rarity:'uncommon', icon:'🔥', atk:6, def:1, hp:14},
+  {id:'t10', name:'Волк-охотник',      rarity:'uncommon', icon:'🐺', atk:5, def:3, hp:17},
+  {id:'t11', name:'Жрец-послушник',    rarity:'uncommon', icon:'✨', atk:3, def:3, hp:20},
+  // rare
+  {id:'t12', name:'Рыцарь ордена',     rarity:'rare', icon:'⚔️', atk:6, def:5, hp:22},
+  {id:'t13', name:'Ледяная волшебница',rarity:'rare', icon:'❄️', atk:7, def:2, hp:18,
+    ability:{type:'shield', every:2, percent:0.3, name:'Ледяной барьер', desc:'Блокирует 30% урона раз в 2 удара по этой карте.'}},
+  {id:'t14', name:'Мастер клинков',    rarity:'rare', icon:'🗡️', atk:8, def:3, hp:16},
+  {id:'t15', name:'Грифон',            rarity:'rare', icon:'🦅', atk:7, def:4, hp:20},
+  {id:'t16', name:'Некромант',         rarity:'rare', icon:'💀', atk:6, def:4, hp:19},
+  // epic
+  {id:'t17', name:'Огненный элементаль', rarity:'epic', icon:'🔥', atk:9, def:3, hp:22,
+    ability:{type:'shield', every:3, percent:0.5, name:'Огненный щит', desc:'Блокирует 50% урона раз в 3 удара по этой карте.'}},
+  {id:'t18', name:'Архимаг',           rarity:'epic', icon:'🧙', atk:8, def:4, hp:24},
+  {id:'t19', name:'Дракон-подросток',  rarity:'epic', icon:'🐲', atk:9, def:5, hp:26},
+  {id:'t20', name:'Паладин света',     rarity:'epic', icon:'☀️', atk:7, def:7, hp:25,
+    ability:{type:'healOnFirstAttack', amount:5, name:'Благословение', desc:'При первой своей атаке в бою исцеляется на 5 здоровья.'}},
+  {id:'t21', name:'Теневой убийца',    rarity:'epic', icon:'🌑', atk:10, def:2, hp:20},
+  // legendary
+  {id:'t22', name:'Древний дракон',    rarity:'legendary', icon:'🐉', atk:10, def:8, hp:30,
+    ability:{type:'shield', every:3, percent:0.5, name:'Драконья чешуя', desc:'Блокирует 50% урона раз в 3 удара по этой карте.'}},
+  {id:'t23', name:'Феникс',            rarity:'legendary', icon:'🔥', atk:9, def:6, hp:28,
+    ability:{type:'revive', percent:0.3, name:'Возрождение', desc:'Один раз за бой воскресает с 30% здоровья вместо гибели.'}},
+  {id:'t24', name:'Король-лич',        rarity:'legendary', icon:'👑', atk:10, def:7, hp:27,
+    ability:{type:'auraDebuff', amount:2, name:'Тёмная аура', desc:'С начала боя снижает атаку всех карт противника на 2.'}},
+];
+
+/*
+  ГАЧА / БУСТЕРЫ
+  ---------------
+  Каждый бустер — объект в массиве BOOSTER_PACKS ниже. Поля:
+    id            — уникальный код пака
+    name / icon   — название и иконка-эмодзи пака
+    cost          — цена в монетах (💰)
+    cardCount     — сколько карт выпадает при вскрытии
+    desc          — описание, которое видит игрок
+    weights       — (необязательно) свои шансы редкости для этого пака,
+                    например {common:20, uncommon:30, rare:28, epic:16, legendary:6}.
+                    Если не указано — используются базовые шансы редкости (как в общем пуле).
+    guaranteeMinRarity — (необязательно) гарантирует минимум одну карту такой редкости или выше
+                    ('rare' | 'epic' | 'legendary')
+  Можно менять цены/шансы или добавлять свои паки — просто скопируйте объект и измените поля.
+*/
+const RARITY_ORDER = ['common','uncommon','rare','epic','legendary'];
+const BOOSTER_PACKS = [
+  { id:'tin',    name:'Оловянный бустер', icon:'📦', cost:50,  cardCount:3, desc:'3 карты со стандартными шансами выпадения.', weights:null, guaranteeMinRarity:null },
+  { id:'silver', name:'Серебряный бустер',icon:'🎁', cost:120, cardCount:5, desc:'5 карт, шанс на редкие и эпические заметно выше.', weights:{common:20, uncommon:30, rare:28, epic:16, legendary:6}, guaranteeMinRarity:'rare' },
+  { id:'gold',   name:'Золотой бустер',   icon:'✨', cost:250, cardCount:5, desc:'5 карт, гарантирован минимум один эпик или легендарка.', weights:{common:10, uncommon:20, rare:30, epic:28, legendary:12}, guaranteeMinRarity:'epic' },
+];
+
+/* =========================================================
+   STATE  (kept in memory only — see note at bottom of page)
+   ========================================================= */
+let uidCounter = 1;
+let state = {
+  playerName: 'Игрок',
+  collection: [],
+  coins: 300,
+  wins: 0,
+  losses: 0,
+  games: 0,
+  lastDaily: 0,
+};
+
+let rarityFilter = 'all';
+let battleMode = 'manual';
+let setupSelectedUids = [];   // battle squad selection (max 3) during setup
+let setupWagerUid = '';
+
+let battle = null; // active battle object
+
+/* =========================================================
+   UTIL
+   ========================================================= */
+function uid(){ return 'c' + (uidCounter++); }
+
+function weightedRandomTemplate(excludeIds, weightOverride){
+  excludeIds = excludeIds || [];
+  const pool = CARD_TEMPLATES.filter(t => !excludeIds.includes(t.id));
+  const weightOf = (t)=> weightOverride ? (weightOverride[t.rarity] ?? 0) : RARITY[t.rarity].weight;
+  const total = pool.reduce((s,t)=>s+weightOf(t),0);
+  let r = Math.random()*total;
+  for(const t of pool){
+    r -= weightOf(t);
+    if(r<=0) return t;
+  }
+  return pool[pool.length-1];
+}
+
+function templateOfMinRarity(minRarity){
+  const minIdx = RARITY_ORDER.indexOf(minRarity);
+  const pool = CARD_TEMPLATES.filter(t => RARITY_ORDER.indexOf(t.rarity) >= minIdx);
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+
+function instantiate(template){
+  return {
+    uid: uid(),
+    templateId: template.id,
+    name: template.name,
+    rarity: template.rarity,
+    icon: template.icon,
+    image: template.image || null,
+    atk: template.atk,
+    def: template.def,
+    maxHp: template.hp,
+    hp: template.hp,
+    ability: template.ability || null,
+  };
+}
+
+function freshBattleInstance(cardRef){
+  // clone a collection card into a battle-ready instance with runtime fields
+  return Object.assign({}, cardRef, {
+    hp: cardRef.maxHp,
+    baseAtk: cardRef.atk,
+    hitsTaken: 0,
+    revived: false,
+    healedOnce: false,
+  });
+}
+
+function iconMarkup(card){
+  // Card can define either `image` (a URL or base64 data-URI) or `icon` (an emoji).
+  // If both are present, the image takes priority; icon is used as a fallback/alt.
+  if(card.image){
+    return `<img src="${card.image}" alt="${card.name}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${card.icon||'❓'}'}))">`;
+  }
+  return card.icon || '❓';
+}
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._tm);
+  toast._tm = setTimeout(()=>t.classList.remove('show'), 2400);
+}
+
+function fmtRating(){ return state.wins*3 - state.losses; }
+
+/* =========================================================
+   INIT
+   ========================================================= */
+function initNewPlayer(){
+  const startCards = [];
+  // guarantee a reasonable spread: mostly common/uncommon with a chance at better
+  for(let i=0;i<10;i++){
+    const t = weightedRandomTemplate();
+    startCards.push(instantiate(t));
+  }
+  state.collection = startCards;
+}
+
+/* =========================================================
+   NAVIGATION
+   ========================================================= */
+function go(screen){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+screen).classList.add('active');
+  document.querySelectorAll('.nav-mini button').forEach(b=>b.classList.toggle('active', b.dataset.nav===screen));
+  if(screen==='collection') renderCollectionScreen();
+  if(screen==='battle-setup') { resetSetup(); renderSetupGrid(); }
+  if(screen==='boosters') renderBoosters();
+  if(screen==='profile') renderProfile();
+  if(screen==='lobby') renderLobby();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+/* =========================================================
+   TOPBAR / LOBBY RENDER
+   ========================================================= */
+function refreshTopbar(){
+  document.getElementById('tb-cards').textContent = state.collection.length;
+  document.getElementById('tb-coins').textContent = state.coins;
+  document.getElementById('tb-wins').textContent = state.wins;
+  document.getElementById('tb-rating').textContent = fmtRating();
+}
+
+function renderLobby(){
+  document.getElementById('hero-greeting').textContent = `Добро пожаловать, ${state.playerName}`;
+  document.getElementById('lobby-card-count').textContent = `${state.collection.length} карт`;
+  document.getElementById('lobby-coin-badge').textContent = `${state.coins} 💰`;
+  document.getElementById('lobby-rating-badge').textContent = `Рейтинг ${fmtRating()}`;
+  const dailyReady = isDailyReady();
+  document.getElementById('daily-badge').textContent = dailyReady ? 'Доступно' : 'Уже забрано сегодня';
+  document.getElementById('daily-desc').textContent = dailyReady
+    ? 'Заберите случайную карту раз в 24 часа.'
+    : 'Загляните позже — следующий бонус через ' + hoursUntilDaily() + ' ч.';
+  refreshTopbar();
+}
+
+function isDailyReady(){
+  return (Date.now() - state.lastDaily) >= 24*60*60*1000;
+}
+function hoursUntilDaily(){
+  const remain = 24*60*60*1000 - (Date.now()-state.lastDaily);
+  return Math.max(1, Math.ceil(remain/(60*60*1000)));
+}
+function claimDaily(){
+  if(!isDailyReady()){ toast('Ежедневный бонус уже получен. Загляните позже.'); return; }
+  const t = weightedRandomTemplate();
+  const card = instantiate(t);
+  state.collection.push(card);
+  state.coins += 50;
+  state.lastDaily = Date.now();
+  toast(`Ежедневный бонус: карта «${card.name}» (${RARITY[card.rarity].label}) + 50 💰`);
+  renderLobby();
+}
+
+/* =========================================================
+   BOOSTERS / GACHA
+   ========================================================= */
+function renderBoosters(){
+  refreshTopbar();
+  document.getElementById('boosters-coin-balance').textContent = `${state.coins} 💰`;
+  const grid = document.getElementById('booster-pack-grid');
+  grid.innerHTML = '';
+  BOOSTER_PACKS.forEach(pack=>{
+    const can = state.coins >= pack.cost;
+    const tile = document.createElement('div');
+    tile.className = 'lobby-card pack-tile';
+    tile.innerHTML = `
+      <span class="ic">${pack.icon}</span>
+      <h3>${pack.name}</h3>
+      <p>${pack.desc}</p>
+      <span class="badge ${can?'afford':'cant-afford'}">${pack.cost} 💰 · ${pack.cardCount} карт</span>
+      <button class="btn" ${can?'':'disabled'} onclick="event.stopPropagation(); buyBooster('${pack.id}')">${can?'Открыть':'Недостаточно монет'}</button>
+    `;
+    grid.appendChild(tile);
+  });
+}
+
+function buyBooster(packId){
+  const pack = BOOSTER_PACKS.find(p=>p.id===packId);
+  if(!pack) return;
+  if(state.coins < pack.cost){ toast('Недостаточно монет для этого бустера.'); return; }
+  state.coins -= pack.cost;
+  refreshTopbar();
+
+  const cards = [];
+  for(let i=0;i<pack.cardCount;i++){
+    const t = weightedRandomTemplate(null, pack.weights);
+    cards.push(instantiate(t));
+  }
+  if(pack.guaranteeMinRarity){
+    const minIdx = RARITY_ORDER.indexOf(pack.guaranteeMinRarity);
+    const hasGuarantee = cards.some(c=>RARITY_ORDER.indexOf(c.rarity) >= minIdx);
+    if(!hasGuarantee){
+      const forced = templateOfMinRarity(pack.guaranteeMinRarity);
+      cards[Math.floor(Math.random()*cards.length)] = instantiate(forced);
+    }
+  }
+  cards.forEach(c=>state.collection.push(c));
+
+  go('pack-opening');
+  renderPackOpeningIntro(pack, cards);
+}
+
+function renderPackOpeningIntro(pack, cards){
+  document.getElementById('pack-opening-title').textContent = pack.name;
+  const stage = document.getElementById('pack-opening-stage');
+  stage.innerHTML = `
+    <div class="pack-stage-intro">
+      <div class="big-pack">${pack.icon}</div>
+      <h3>Бустер куплен!</h3>
+      <p>Нажмите, чтобы вскрыть и увидеть, что внутри.</p>
+      <button class="btn" onclick="renderPackReveal(${JSON.stringify(cards).replace(/"/g,'&quot;')})">Вскрыть бустер</button>
+    </div>
+  `;
+}
+
+function renderPackReveal(cards){
+  const stage = document.getElementById('pack-opening-stage');
+  stage.innerHTML = `
+    <div class="reveal-grid" id="reveal-grid"></div>
+    <div class="pack-open-actions" id="pack-open-actions"></div>
+  `;
+  const grid = document.getElementById('reveal-grid');
+  cards.forEach((card, i)=>{
+    const r = RARITY[card.rarity];
+    const slot = document.createElement('div');
+    slot.className = 'reveal-slot';
+    slot.innerHTML = `
+      <div class="flip-inner">
+        <div class="reveal-face back">?</div>
+        <div class="reveal-face front">${cardHtmlStandalone(card)}</div>
+      </div>
+    `;
+    grid.appendChild(slot);
+    setTimeout(()=>{
+      slot.classList.add('revealed');
+      if(card.rarity==='legendary' || card.rarity==='epic'){
+        setTimeout(()=>slot.classList.add('legendary-hit'), 600);
+      }
+    }, 450 + i*450);
+  });
+  setTimeout(()=>{
+    document.getElementById('pack-open-actions').innerHTML = `
+      <button class="btn" onclick="go('collection')">В коллекцию</button>
+      <button class="btn secondary" onclick="go('boosters')">Открыть ещё</button>
+      <button class="btn ghost" onclick="go('lobby')">В лобби</button>
+    `;
+  }, 450 + cards.length*450);
+  refreshTopbar();
+}
+
+/* =========================================================
+   CARD RENDERING (shared helper)
+   ========================================================= */
+function cardEl(card, opts){
+  opts = opts || {};
+  const r = RARITY[card.rarity];
+  const div = document.createElement('div');
+  div.className = 'card' + (card.rarity==='legendary' ? ' legendary':'') + (opts.selected ? ' selected':'');
+  div.style.setProperty('--rarity-color', r.color);
+  div.dataset.uid = card.uid;
+  const hpPct = Math.max(0, Math.round((card.hp/card.maxHp)*100));
+  div.innerHTML = `
+    <span class="rarity-tag">${r.label}</span>
+    <div class="icon">${iconMarkup(card)}</div>
+    <div class="cname">${card.name}</div>
+    <div class="stat-row">
+      <span>⚔️ ${card.atk}</span>
+      <span>🛡️ ${card.def}</span>
+      <span>❤️ ${card.maxHp}</span>
+    </div>
+    ${card.ability ? `<span class="ability-dot" title="${card.ability.name}">🌀</span>` : ''}
+  `;
+  if(opts.onClick) div.addEventListener('click', ()=>opts.onClick(card));
+  return div;
+}
+
+/* =========================================================
+   COLLECTION SCREEN
+   ========================================================= */
+function setRarityFilter(r){
+  rarityFilter = r;
+  document.querySelectorAll('#screen-collection .chip').forEach(c=>c.classList.toggle('active', c.dataset.r===r));
+  renderCollectionScreen();
+}
+
+function filteredCollection(searchId){
+  const q = (document.getElementById(searchId).value || '').trim().toLowerCase();
+  return state.collection.filter(c=>{
+    const okR = rarityFilter==='all' || c.rarity===rarityFilter;
+    const okQ = !q || c.name.toLowerCase().includes(q);
+    return okR && okQ;
+  });
+}
+
+function renderCollectionScreen(){
+  refreshTopbar();
+  const grid = document.getElementById('collection-grid');
+  grid.innerHTML = '';
+  const list = filteredCollection('search-input');
+  if(list.length===0){
+    grid.innerHTML = '<div class="empty-note">Карты не найдены. Попробуйте изменить фильтр или поиск.</div>';
+    return;
+  }
+  list.forEach(card=>{
+    grid.appendChild(cardEl(card, { onClick: (c)=>openCardModal(c.uid) }));
+  });
+}
+
+/* =========================================================
+   CARD MODAL
+   ========================================================= */
+function openCardModal(cardUid){
+  const card = state.collection.find(c=>c.uid===cardUid);
+  if(!card) return;
+  const r = RARITY[card.rarity];
+  const body = document.getElementById('modal-body');
+  body.innerHTML = `
+    <button class="close-x" onclick="closeModal()">✕</button>
+    <div class="m-icon">${iconMarkup(card)}</div>
+    <div class="m-name">${card.name}</div>
+    <div class="m-rarity" style="color:${r.color}">${r.label}</div>
+    <div class="m-stats">
+      <div><div class="val">${card.atk}</div><div class="lbl">Атака</div></div>
+      <div><div class="val">${card.def}</div><div class="lbl">Защита</div></div>
+      <div><div class="val">${card.maxHp}</div><div class="lbl">Здоровье</div></div>
+    </div>
+    ${card.ability ? `<div class="m-ability"><b>${card.ability.name}</b><br>${card.ability.desc}</div>` : ''}
+    <div class="m-actions">
+      <button class="btn secondary" onclick="closeModal(); go('battle-setup'); toggleSquadPick('${card.uid}');">В отряд боя</button>
+      <button class="btn ghost" onclick="closeModal()">Закрыть</button>
+    </div>
+  `;
+  document.getElementById('modal-backdrop').classList.add('active');
+}
+function closeModal(){
+  document.getElementById('modal-backdrop').classList.remove('active');
+}
+
+/* =========================================================
+   BATTLE SETUP SCREEN
+   ========================================================= */
+function resetSetup(){
+  setupSelectedUids = [];
+  setupWagerUid = '';
+  battleMode = 'manual';
+  document.querySelectorAll('input[name=battlemode]').forEach(r=>r.checked = r.value==='manual');
+}
+
+function renderSetupGrid(){
+  const grid = document.getElementById('setup-grid');
+  grid.innerHTML = '';
+  const list = filteredCollection('setup-search');
+  if(list.length===0){
+    grid.innerHTML = '<div class="empty-note">Карты не найдены.</div>';
+  } else {
+    list.forEach(card=>{
+      const selected = setupSelectedUids.includes(card.uid);
+      grid.appendChild(cardEl(card, { selected, onClick:(c)=>toggleSquadPick(c.uid) }));
+    });
+  }
+  renderSquadSlots();
+  renderWagerOptions();
+}
+
+function toggleSquadPick(cardUid){
+  const idx = setupSelectedUids.indexOf(cardUid);
+  if(idx>=0){
+    setupSelectedUids.splice(idx,1);
+  } else {
+    if(setupSelectedUids.length>=3){ toast('Можно выбрать только 3 карты в отряд.'); return; }
+    setupSelectedUids.push(cardUid);
+  }
+  if(setupWagerUid && setupSelectedUids.includes(setupWagerUid)){
+    setupWagerUid = ''; // can't wager a card that's fighting
+  }
+  renderSetupGrid();
+  updateStartButton();
+}
+
+function renderSquadSlots(){
+  const box = document.getElementById('squad-slots');
+  box.innerHTML = '';
+  for(let i=0;i<3;i++){
+    const cardUid = setupSelectedUids[i];
+    const slot = document.createElement('div');
+    if(cardUid){
+      const card = state.collection.find(c=>c.uid===cardUid);
+      const r = RARITY[card.rarity];
+      slot.className = 'slot filled';
+      slot.style.borderColor = r.color;
+      slot.innerHTML = `<span class="mi">${iconMarkup(card)}</span><span class="mn">${card.name}</span>`;
+      slot.title = 'Нажмите, чтобы убрать';
+      slot.style.cursor='pointer';
+      slot.onclick = ()=>toggleSquadPick(cardUid);
+    } else {
+      slot.className = 'slot';
+      slot.textContent = `Слот ${i+1}`;
+    }
+    box.appendChild(slot);
+  }
+}
+
+function renderWagerOptions(){
+  const sel = document.getElementById('wager-select');
+  const prev = setupWagerUid;
+  sel.innerHTML = '<option value="">Без ставки — бой только за рейтинг</option>';
+  state.collection
+    .filter(c=>!setupSelectedUids.includes(c.uid))
+    .forEach(c=>{
+      const opt = document.createElement('option');
+      opt.value = c.uid;
+      opt.textContent = `${c.icon} ${c.name} (${RARITY[c.rarity].label})`;
+      sel.appendChild(opt);
+    });
+  sel.value = prev && [...sel.options].some(o=>o.value===prev) ? prev : '';
+  setupWagerUid = sel.value;
+}
+function onWagerChange(){
+  setupWagerUid = document.getElementById('wager-select').value;
+}
+
+function updateStartButton(){
+  const btn = document.getElementById('start-battle-btn');
+  if(setupSelectedUids.length===3){
+    btn.disabled = false;
+    btn.textContent = 'Найти бой';
+  } else {
+    btn.disabled = true;
+    btn.textContent = `Выберите 3 карты (${setupSelectedUids.length}/3)`;
+  }
+}
+
+/* =========================================================
+   AI SQUAD GENERATION
+   ========================================================= */
+function generateAiSquad(){
+  const cards = [];
+  for(let i=0;i<3;i++){
+    const t = weightedRandomTemplate();
+    cards.push(instantiate(t));
+  }
+  return cards;
+}
+function generateAiWager(excludeTemplateIds){
+  const t = weightedRandomTemplate(excludeTemplateIds);
+  return instantiate(t);
+}
+
+/* =========================================================
+   START BATTLE
+   ========================================================= */
+function startBattle(){
+  if(setupSelectedUids.length!==3) return;
+  const playerSquadCards = setupSelectedUids.map(u=>state.collection.find(c=>c.uid===u));
+  const aiSquadCards = generateAiSquad();
+  const playerWagerCard = setupWagerUid ? state.collection.find(c=>c.uid===setupWagerUid) : null;
+  const aiWagerCard = generateAiWager(aiSquadCards.map(c=>c.templateId));
+
+  battle = {
+    playerSquad: playerSquadCards.map(freshBattleInstance),
+    aiSquad: aiSquadCards.map(freshBattleInstance),
+    playerWager: playerWagerCard,
+    aiWager: aiWagerCard,
+    turn: 'player',
+    log: [],
+    over: false,
+    started: false,
+    selectedAttackerUid: null,
+    auraApplied: false,
+  };
+
+  document.getElementById('p-wager-tag').textContent = playerWagerCard ? ` · ставка: ${playerWagerCard.icon} ${playerWagerCard.name}` : ' · без ставки';
+  document.getElementById('ai-wager-tag').textContent = ` · ставка: ${aiWagerCard.icon} ${aiWagerCard.name}`;
+  document.getElementById('p-name-label').textContent = state.playerName;
+  document.getElementById('battle-title').textContent = `Бой: ${state.playerName} против ИИ`;
+  document.getElementById('battle-log').innerHTML = '';
+  document.getElementById('result-area').innerHTML = '';
+  document.getElementById('begin-btn').style.display = 'inline-block';
+  document.getElementById('begin-btn').disabled = false;
+  document.getElementById('battle-controls').textContent = 'Нажмите «Начать бой», чтобы вступить в сражение.';
+
+  go('battle');
+  renderBattlefield();
+}
+
+/* =========================================================
+   BATTLE RENDERING
+   ========================================================= */
+function hpBarClass(pct){
+  if(pct<=25) return 'crit';
+  if(pct<=55) return 'low';
+  return '';
+}
+
+function battleCardEl(card, side){
+  const r = RARITY[card.rarity];
+  const dead = card.hp<=0;
+  const pct = Math.max(0, Math.round((card.hp/card.maxHp)*100));
+  const div = document.createElement('div');
+  const isSelectable = side==='player' && battleMode==='manual' && battle && battle.turn==='player' && !dead && !battle.over && battle.started;
+  div.className = 'battle-card' + (dead?' dead':'') + (isSelectable?' selectable':'') + (battle && battle.selectedAttackerUid===card.uid?' chosen-attacker':'');
+  div.style.setProperty('--rarity-color', r.color);
+  div.dataset.uid = card.uid;
+  div.innerHTML = `
+    <div class="bc-icon">${iconMarkup(card)}</div>
+    <div class="bc-info">
+      <div class="bc-name">${card.name}${card.revived?' 🔥':''}</div>
+      <div class="bc-stats"><span>⚔️${card.atk}</span><span>🛡️${card.def}</span></div>
+      <div class="bc-hp-text">${Math.max(0,card.hp)} / ${card.maxHp} HP</div>
+      <div class="bc-hpbar"><i class="${hpBarClass(pct)}" style="width:${pct}%"></i></div>
+    </div>
+  `;
+  if(isSelectable){
+    div.addEventListener('click', ()=>onSelectAttacker(card.uid));
+  }
+  if(side==='ai' && battle && battle.turn==='player' && battle.selectedAttackerUid && !dead && !battle.over && battle.started && battleMode==='manual'){
+    div.classList.add('selectable');
+    div.addEventListener('click', ()=>onSelectTarget(card.uid));
+  }
+  return div;
+}
+
+function renderBattlefield(){
+  if(!battle) return;
+  const pBox = document.getElementById('p-squad');
+  const aBox = document.getElementById('ai-squad');
+  pBox.innerHTML=''; aBox.innerHTML='';
+  battle.playerSquad.forEach(c=>pBox.appendChild(battleCardEl(c,'player')));
+  battle.aiSquad.forEach(c=>aBox.appendChild(battleCardEl(c,'ai')));
+}
+
+function logMsg(text, cls){
+  battle.log.push({text, cls});
+  const box = document.getElementById('battle-log');
+  const line = document.createElement('div');
+  if(cls) line.className = 'lg-'+cls;
+  line.textContent = text;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+/* =========================================================
+   BATTLE LOGIC
+   ========================================================= */
+function aliveOf(squad){ return squad.filter(c=>c.hp>0); }
+
+function applyAuraDebuffsOnce(){
+  if(battle.auraApplied) return;
+  battle.auraApplied = true;
+  [{squad:battle.playerSquad, enemy:battle.aiSquad},{squad:battle.aiSquad, enemy:battle.playerSquad}].forEach(pair=>{
+    pair.squad.forEach(c=>{
+      if(c.ability && c.ability.type==='auraDebuff'){
+        pair.enemy.forEach(e=>{ e.atk = Math.max(1, e.atk - c.ability.amount); });
+        logMsg(`${c.name} использует «${c.ability.name}»: атака противника снижена на ${c.ability.amount}.`, 'ability');
+      }
+    });
+  });
+}
+
+function beginBattleSequence(){
+  if(!battle || battle.started) return;
+  battle.started = true;
+  document.getElementById('begin-btn').style.display = 'none';
+  applyAuraDebuffsOnce();
+  renderBattlefield();
+  if(battleMode==='auto'){
+    document.getElementById('battle-controls').textContent = 'Автобой идёт...';
+    runAutoBattle();
+  } else {
+    document.getElementById('battle-controls').textContent = 'Ваш ход: выберите свою карту для атаки.';
+    renderBattlefield();
+  }
+}
+
+function resolveHit(attacker, defender, logPrefix){
+  let dmg = Math.max(0, attacker.atk - defender.def);
+  defender.hitsTaken++;
+  let shielded = false;
+  if(defender.ability && defender.ability.type==='shield'){
+    if(defender.hitsTaken % defender.ability.every === 0){
+      dmg = Math.round(dmg * (1-defender.ability.percent));
+      shielded = true;
+    }
+  }
+  defender.hp -= dmg;
+  logMsg(`${logPrefix}${attacker.name} атакует ${defender.name} и наносит ${dmg} урона${shielded?` (сработала «${defender.ability.name}»!)`:''}.`, shielded?'ability':'hit');
+
+  // flash animation
+  const el = document.querySelector(`.battle-card[data-uid="${defender.uid}"]`);
+  if(el){ el.classList.remove('hit','shielded'); void el.offsetWidth; el.classList.add(shielded?'shielded':'hit'); }
+
+  if(defender.hp<=0){
+    defender.hp = 0;
+    if(defender.ability && defender.ability.type==='revive' && !defender.revived){
+      defender.revived = true;
+      defender.hp = Math.max(1, Math.round(defender.maxHp*defender.ability.percent));
+      logMsg(`${defender.name} использует «${defender.ability.name}» и возрождается с ${defender.hp} HP!`, 'ability');
+    } else {
+      logMsg(`${defender.name} выбывает из боя.`, 'hit');
+    }
+  }
+}
+
+function applyHealOnFirstAttack(card){
+  if(card.ability && card.ability.type==='healOnFirstAttack' && !card.healedOnce){
+    card.healedOnce = true;
+    const before = card.hp;
+    card.hp = Math.min(card.maxHp, card.hp + card.ability.amount);
+    if(card.hp>before) logMsg(`${card.name} использует «${card.ability.name}» и восстанавливает ${card.hp-before} здоровья.`, 'ability');
+  }
+}
+
+function checkBattleOver(){
+  const pAlive = aliveOf(battle.playerSquad).length;
+  const aAlive = aliveOf(battle.aiSquad).length;
+  if(pAlive===0 || aAlive===0){
+    battle.over = true;
+    finishBattle(pAlive>0);
+    return true;
+  }
+  return false;
+}
+
+/* ----- manual mode ----- */
+function onSelectAttacker(cardUid){
+  if(!battle || battle.over || battle.turn!=='player') return;
+  battle.selectedAttackerUid = cardUid;
+  document.getElementById('battle-controls').textContent = 'Теперь выберите вражескую карту для атаки.';
+  renderBattlefield();
+}
+function onSelectTarget(targetUid){
+  if(!battle || battle.over || battle.turn!=='player' || !battle.selectedAttackerUid) return;
+  const attacker = battle.playerSquad.find(c=>c.uid===battle.selectedAttackerUid);
+  const defender = battle.aiSquad.find(c=>c.uid===targetUid);
+  if(!attacker || !defender || attacker.hp<=0 || defender.hp<=0) return;
+  applyHealOnFirstAttack(attacker);
+  resolveHit(attacker, defender, '');
+  battle.selectedAttackerUid = null;
+  battle.turn = 'ai';
+  renderBattlefield();
+  if(checkBattleOver()) return;
+  document.getElementById('battle-controls').textContent = 'Ход соперника...';
+  setTimeout(aiTakeTurn, 800);
+}
+
+function aiTakeTurn(){
+  if(!battle || battle.over) return;
+  const alive = aliveOf(battle.aiSquad);
+  const targets = aliveOf(battle.playerSquad);
+  if(alive.length===0 || targets.length===0){ checkBattleOver(); return; }
+  const attacker = alive[Math.floor(Math.random()*alive.length)];
+  // simple AI: prefers attacking the lowest-HP enemy target ("focus fire"), 80% of the time; else random
+  let defender;
+  if(Math.random()<0.8){
+    defender = targets.reduce((a,b)=> a.hp<=b.hp ? a : b);
+  } else {
+    defender = targets[Math.floor(Math.random()*targets.length)];
+  }
+  applyHealOnFirstAttack(attacker);
+  resolveHit(attacker, defender, '');
+  battle.turn = 'player';
+  renderBattlefield();
+  if(checkBattleOver()) return;
+  document.getElementById('battle-controls').textContent = 'Ваш ход: выберите свою карту для атаки.';
+}
+
+/* ----- auto mode ----- */
+function runAutoBattle(){
+  const step = ()=>{
+    if(!battle || battle.over) return;
+    if(battle.turn==='player'){
+      const alive = aliveOf(battle.playerSquad);
+      const targets = aliveOf(battle.aiSquad);
+      if(alive.length===0 || targets.length===0){ checkBattleOver(); return; }
+      const attacker = alive[Math.floor(Math.random()*alive.length)];
+      let defender = Math.random()<0.8 ? targets.reduce((a,b)=>a.hp<=b.hp?a:b) : targets[Math.floor(Math.random()*targets.length)];
+      applyHealOnFirstAttack(attacker);
+      resolveHit(attacker, defender, '');
+      renderBattlefield();
+      if(checkBattleOver()) return;
+      battle.turn = 'ai';
+    } else {
+      const alive = aliveOf(battle.aiSquad);
+      const targets = aliveOf(battle.playerSquad);
+      if(alive.length===0 || targets.length===0){ checkBattleOver(); return; }
+      const attacker = alive[Math.floor(Math.random()*alive.length)];
+      let defender = Math.random()<0.8 ? targets.reduce((a,b)=>a.hp<=b.hp?a:b) : targets[Math.floor(Math.random()*targets.length)];
+      applyHealOnFirstAttack(attacker);
+      resolveHit(attacker, defender, '');
+      renderBattlefield();
+      if(checkBattleOver()) return;
+      battle.turn = 'player';
+    }
+    setTimeout(step, 700);
+  };
+  setTimeout(step, 500);
+}
+
+/* =========================================================
+   FINISH BATTLE / REWARDS
+   ========================================================= */
+function finishBattle(playerWon){
+  document.getElementById('battle-controls').textContent = '';
+  state.games++;
+  const resultArea = document.getElementById('result-area');
+  const rewards = [];
+
+  if(playerWon){
+    state.wins++;
+    const coinReward = 40 + Math.floor(Math.random()*30);
+    state.coins += coinReward;
+    logMsg(`Победа! Отряд соперника повержен. Получено ${coinReward} 💰.`, 'win');
+
+    // wager exchange
+    if(battle.playerWager){
+      // player keeps their own wager card (it's already in collection) and also gets AI's wager
+      state.collection.push(battle.aiWager);
+      rewards.push(battle.aiWager);
+      logMsg(`Вы забираете карту соперника со ставки: ${battle.aiWager.name}.`, 'sys');
+    }
+    // bonus reward: random card from a general pool (or from ai squad templates) for winning
+    const bonusTemplate = weightedRandomTemplate();
+    const bonusCard = instantiate(bonusTemplate);
+    state.collection.push(bonusCard);
+    rewards.push(bonusCard);
+    logMsg(`Награда за победу: новая карта «${bonusCard.name}».`, 'sys');
+
+  } else {
+    state.losses++;
+    const coinReward = 10;
+    state.coins += coinReward;
+    logMsg(`Поражение. Ваш отряд повержен. Получено ${coinReward} 💰 за участие.`, 'hit');
+    if(battle.playerWager){
+      const idx = state.collection.findIndex(c=>c.uid===battle.playerWager.uid);
+      if(idx>=0) state.collection.splice(idx,1);
+      logMsg(`Ваша ставка «${battle.playerWager.name}» перешла к сопернику.`, 'sys');
+    }
+  }
+
+  resultArea.innerHTML = `
+    <div class="result-panel ${playerWon?'win':'lose'}">
+      <h2>${playerWon ? 'Победа!' : 'Поражение'}</h2>
+      <p style="color:var(--text-dim);">${playerWon ? 'Ваш отряд одержал верх на арене.' : 'В этот раз удача была не на вашей стороне.'}</p>
+      ${rewards.length ? `<div class="reward-row">${rewards.map(c=>`
+        <div class="reward-card">${cardHtmlStandalone(c)}</div>
+      `).join('')}</div>` : ''}
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:10px;flex-wrap:wrap;">
+        <button class="btn" onclick="go('battle-setup')">Новый бой</button>
+        <button class="btn ghost" onclick="go('lobby')">В лобби</button>
+      </div>
+    </div>
+  `;
+  refreshTopbar();
+}
+
+function cardHtmlStandalone(card){
+  const r = RARITY[card.rarity];
+  return `<div class="card" style="--rarity-color:${r.color}; cursor:default;">
+    <span class="rarity-tag">${r.label}</span>
+    <div class="icon">${iconMarkup(card)}</div>
+    <div class="cname">${card.name}</div>
+    <div class="stat-row"><span>⚔️ ${card.atk}</span><span>🛡️ ${card.def}</span><span>❤️ ${card.maxHp}</span></div>
+  </div>`;
+}
+
+/* =========================================================
+   PROFILE
+   ========================================================= */
+function renderProfile(){
+  refreshTopbar();
+  document.getElementById('name-input').value = state.playerName;
+  document.getElementById('pf-games').textContent = state.games;
+  document.getElementById('pf-wins').textContent = state.wins;
+  document.getElementById('pf-losses').textContent = state.losses;
+  document.getElementById('pf-cards').textContent = state.collection.length;
+  document.getElementById('pf-rating').textContent = fmtRating();
+
+  // flavor leaderboard: player + a handful of fictional AI rivals, sorted by rating
+  const rivals = [
+    { name:'Тень Клинка', rating: 24 },
+    { name:'Гвардия Рассвета', rating: 17 },
+    { name:'Сир Морвен', rating: 11 },
+    { name:'Пепельный Круг', rating: 6 },
+    { name:'Новобранец Ким', rating: 2 },
+  ];
+  const board = [...rivals, {name: state.playerName, rating: fmtRating(), me:true}]
+    .sort((a,b)=>b.rating-a.rating);
+  const box = document.getElementById('leaderboard');
+  box.innerHTML = board.map((r,i)=>`
+    <div class="leader-row ${r.me?'me':''}"><span><span class="rk">#${i+1}</span>${r.name}${r.me?' (вы)':''}</span><span>${r.rating}</span></div>
+  `).join('');
+}
+
+function saveName(){
+  const val = document.getElementById('name-input').value.trim();
+  if(!val){ toast('Введите имя.'); return; }
+  state.playerName = val.slice(0,24);
+  toast('Имя сохранено.');
+  renderProfile();
+  renderLobby();
+}
+
+/* =========================================================
+   BOOT
+   ========================================================= */
+initNewPlayer();
+renderLobby();
+refreshTopbar();
+</script>
+</body>
+</html>

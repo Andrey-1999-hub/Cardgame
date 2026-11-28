@@ -1,0 +1,272 @@
+{% extends 'game/base.html' %}
+{% load static %}
+
+{% block content %}
+<h2>🎴 Моя коллекция ({{ cards|length }} карт)</h2>
+
+{% if cards %}
+<div class="cards-grid">
+    {% for pc in cards %}
+    <div class="pokemon-card {{ pc.card.type }}" style="position: relative;" onclick="openModal(this)">
+        <div class="card-header">
+            <span class="card-title">{{ pc.card.name }}</span>
+            <span class="card-hp">{{ pc.current_hp }}</span>
+        </div>
+        <div class="card-image-box">
+            {% if pc.card.image %}
+                <img src="{{ pc.card.image }}" alt="{{ pc.card.name }}" 
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <div class="emoji-art" style="display:none;">
+                    {% if pc.card.type == 'fire' %}🔥
+                    {% elif pc.card.type == 'water' %}💧
+                    {% elif pc.card.type == 'grass' %}🌿
+                    {% elif pc.card.type == 'electric' %}⚡
+                    {% elif pc.card.type == 'ice' %}❄️
+                    {% elif pc.card.type == 'dark' %}🌑
+                    {% elif pc.card.type == 'light' %}✨
+                    {% elif pc.card.type == 'earth' %}🪨
+                    {% else %}🎴{% endif %}
+                </div>
+            {% else %}
+                <div class="emoji-art">
+                    {% if pc.card.type == 'fire' %}🔥
+                    {% elif pc.card.type == 'water' %}💧
+                    {% elif pc.card.type == 'grass' %}🌿
+                    {% elif pc.card.type == 'electric' %}⚡
+                    {% elif pc.card.type == 'ice' %}❄️
+                    {% elif pc.card.type == 'dark' %}🌑
+                    {% elif pc.card.type == 'light' %}✨
+                    {% elif pc.card.type == 'earth' %}🪨
+                    {% else %}🎴{% endif %}
+                </div>
+            {% endif %}
+        </div>
+        <div class="card-type-line">
+            <span>{{ pc.card.get_type_display }}</span>
+            <span>{{ pc.card.get_rarity_display }}</span>
+        </div>
+        <div class="card-attacks">
+            <div class="attack-row">
+                <span class="attack-name">{{ pc.card.attack_name }}</span>
+                <span class="attack-dmg">{{ pc.current_atk }}</span>
+            </div>
+        </div>
+        <div class="card-footer">
+            <span>Очки: {{ pc.card.points }} | Ур. {{ pc.level }}/{{ pc.max_level }}</span>
+        </div>
+        <div class="card-actions">
+    <button class="upgrade-btn" onclick="event.stopPropagation(); openUpgradeModal('{{ pc.uid|escapejs }}', '{{ pc.card.name|escapejs }}', {{ pc.level }}, {{ pc.max_level }}, {{ pc.upgrade_cost }}, '{{ pc.card.rarity|escapejs }}')" {% if pc.level >= pc.max_level %}disabled{% endif %}>{% if pc.level >= pc.max_level %}МАКС{% else %}⬆️ Улучшить ({{ pc.upgrade_cost }}){% endif %}</button>
+    <button class="sell-btn" onclick="event.stopPropagation(); sellCard(this)" data-uid="{{ pc.uid }}" data-price="{{ pc.card.sell_price }}">Продать за {{ pc.card.sell_price }}</button>
+</div>
+        
+        <span class="rarity-badge rarity-{{ pc.card.rarity }}">{{ pc.card.get_rarity_display }}</span>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="shop-center">
+    <h2>Ваша коллекция пуста 🃏</h2>
+    <p>Откройте бустер в магазине, чтобы получить первые карты!</p>
+    <a href="{% url 'shop' %}" class="btn">В магазин →</a>
+</div>
+{% endif %}
+
+<!-- ===== МОДАЛЬНОЕ ОКНО 3D ПРОСМОТРА ===== -->
+<div id="card-modal" class="card-modal" onclick="closeModal(event)">
+    <div class="card-modal-content" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="closeModal()">✕</button>
+        <div class="card-3d-container">
+            <div class="card-3d" id="modal-card-3d"></div>
+        </div>
+        <div class="modal-hint">🖱️ Двигай мышкой, чтобы повернуть карту</div>
+    </div>
+</div>
+
+<!-- ===== МОДАЛЬНОЕ ОКНО ПРОКАЧКИ ===== -->
+<div id="upgrade-modal" class="upgrade-modal" onclick="closeUpgradeModal(event)">
+    <div class="upgrade-modal-content" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="closeUpgradeModal()">✕</button>
+        <h2>⬆️ Улучшение карты</h2>
+        <div id="upgrade-info" style="text-align:center; color:white; margin-bottom:20px;"></div>
+        <div class="upgrade-cards-grid" id="upgrade-cards-grid"></div>
+        <div class="upgrade-controls">
+            <p style="color:white;">Выбрано: <span id="upgrade-selected-count" style="color:#ffd700; font-weight:bold;">0</span> / <span id="upgrade-required">0</span></p>
+            <button class="btn upgrade-confirm-btn" id="upgrade-confirm-btn" onclick="confirmUpgrade()" disabled>
+                Улучшить
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('✅ Страница коллекции загружена');
+    
+    let upgradeState = {
+        targetUid: null, targetName: '', targetLevel: 0, maxLevel: 0, required: 0, rarity: '', selectedCards: []
+    };
+
+    // ===== 1. ПРОДАЖА КАРТЫ =====
+    window.sellCard = async function(button) {
+        const uid = button.getAttribute('data-uid');
+        const price = button.getAttribute('data-price');
+        if (!confirm(`Продать эту карту за ${price} монет?`)) return;
+        
+        const result = await api("{% url 'sell_card' %}", { uid: uid });
+        if (result.error) {
+            alert(result.error);
+        } else if (result.status === 'ok') {
+            const coinsDisplay = document.getElementById('coins-display');
+            if (coinsDisplay) coinsDisplay.textContent = result.new_coins;
+            setTimeout(() => location.reload(), 500);
+        }
+    };
+
+    // ===== 2. 3D ПРОСМОТР =====
+    window.openModal = function(cardElement) {
+        const modal = document.getElementById('card-modal');
+        const card3d = document.getElementById('modal-card-3d');
+        if (!modal || !card3d) return;
+        
+        const clonedCard = cardElement.cloneNode(true);
+        clonedCard.querySelector('.card-actions')?.remove();
+        clonedCard.onclick = null;
+        clonedCard.removeAttribute('onclick');
+        
+        card3d.innerHTML = '';
+        card3d.appendChild(clonedCard);
+        
+        const rarityBadge = clonedCard.querySelector('.rarity-badge');
+        card3d.classList.remove('legendary', 'epic');
+        if (rarityBadge) {
+            if (rarityBadge.textContent.includes('Легендарная')) card3d.classList.add('legendary');
+            else if (rarityBadge.textContent.includes('Эпическая')) card3d.classList.add('epic');
+        }
+        
+        modal.classList.add('active');
+        card3d.style.transform = 'rotateX(0deg) rotateY(0deg)';
+    };
+
+    window.closeModal = function(event) {
+        if (event && event.target !== event.currentTarget && !event.target.classList.contains('modal-close')) return;
+        document.getElementById('card-modal').classList.remove('active');
+    };
+
+    const card3d = document.getElementById('modal-card-3d');
+    const cardContainer = document.querySelector('.card-3d-container');
+    if (cardContainer && card3d) {
+        cardContainer.addEventListener('mousemove', (e) => {
+            const rect = cardContainer.getBoundingClientRect();
+            const rotateY = ((e.clientX - rect.left - rect.width / 2) / (rect.width / 2)) * 25;
+            const rotateX = -((e.clientY - rect.top - rect.height / 2) / (rect.height / 2)) * 25;
+            card3d.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+        });
+        cardContainer.addEventListener('mouseleave', () => {
+            card3d.style.transform = 'rotateX(0deg) rotateY(0deg)';
+        });
+    }
+
+    // ===== 3. ПРОКАЧКА КАРТ =====
+    window.openUpgradeModal = function(uid, name, level, maxLevel, required, rarity) {
+        upgradeState = { targetUid: uid, targetName: name, targetLevel: level, maxLevel: maxLevel, required: required, rarity: rarity, selectedCards: [] };
+        
+        document.getElementById('upgrade-info').innerHTML = `<p><strong>${name}</strong> (Уровень ${level}/${maxLevel})</p><p>Нужно карт редкости "${rarity}": ${required}</p>`;
+        document.getElementById('upgrade-required').textContent = required;
+        document.getElementById('upgrade-selected-count').textContent = '0';
+        document.getElementById('upgrade-confirm-btn').disabled = true;
+        
+        loadUpgradeCards(rarity, uid);
+        document.getElementById('upgrade-modal').classList.add('active');
+    };
+
+    async function loadUpgradeCards(rarity, excludeUid) {
+        const grid = document.getElementById('upgrade-cards-grid');
+        grid.innerHTML = '<p style="color:#aaa; grid-column: 1/-1;">Загрузка...</p>';
+        
+        try {
+            const response = await fetch(`/api/cards-by-rarity/${rarity}/?exclude=${excludeUid}`);
+            const data = await response.json();
+            
+            if (!data.cards || data.cards.length === 0) {
+                grid.innerHTML = '<p style="color:#aaa; grid-column: 1/-1; text-align:center;">Нет карт для жертвоприношения</p>';
+                return;
+            }
+            
+            grid.innerHTML = data.cards.map(card => `
+                <div class="upgrade-card-option ${card.rarity}" data-uid="${card.uid}" onclick="toggleUpgradeCard(this)">
+                    <div class="upgrade-card-image">
+                        ${card.image ? `<img src="${card.image}">` : '🎴'}
+                    </div>
+                    <div class="upgrade-card-name">${card.name}</div>
+                    <div class="upgrade-card-level">Ур. ${card.level}</div>
+                </div>
+            `).join('');
+        } catch (error) {
+            grid.innerHTML = '<p style="color:#e74c3c; grid-column: 1/-1; text-align:center;">Ошибка загрузки</p>';
+        }
+    }
+
+    window.toggleUpgradeCard = function(cardEl) {
+        const uid = cardEl.dataset.uid;
+        if (cardEl.classList.contains('selected')) {
+            cardEl.classList.remove('selected');
+            upgradeState.selectedCards = upgradeState.selectedCards.filter(u => u !== uid);
+        } else {
+            if (upgradeState.selectedCards.length >= upgradeState.required) {
+                alert(`Можно выбрать только ${upgradeState.required} карт!`);
+                return;
+            }
+            cardEl.classList.add('selected');
+            upgradeState.selectedCards.push(uid);
+        }
+        document.getElementById('upgrade-selected-count').textContent = upgradeState.selectedCards.length;
+        document.getElementById('upgrade-confirm-btn').disabled = upgradeState.selectedCards.length !== upgradeState.required;
+    };
+
+    window.confirmUpgrade = async function() {
+        if (upgradeState.selectedCards.length !== upgradeState.required) return;
+        if (!confirm(`Улучшить "${upgradeState.targetName}" до уровня ${upgradeState.targetLevel + 1}? Выбранные карты будут уничтожены!`)) return;
+        
+        const btn = document.getElementById('upgrade-confirm-btn');
+        btn.disabled = true;
+        btn.textContent = 'Улучшаем...';
+        
+        const formData = new FormData();
+        formData.append('target_uid', upgradeState.targetUid);
+        upgradeState.selectedCards.forEach(uid => formData.append('sacrifice_uids', uid));
+        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+        
+        try {
+            const response = await fetch("{% url 'upgrade_card' %}", { method: 'POST', body: formData });
+            const result = await response.json();
+            
+            if (result.error) {
+                alert(result.error);
+            } else if (result.status === 'ok') {
+                alert(`✅ ${result.message}\nНовые характеристики:\nHP: ${result.new_hp}\nATK: ${result.new_atk}`);
+                location.reload();
+            }
+        } catch (error) {
+            alert('Ошибка сети');
+        }
+        btn.disabled = false;
+        btn.textContent = 'Улучшить';
+    };
+
+    window.closeUpgradeModal = function(event) {
+        if (event && event.target !== event.currentTarget && !event.target.classList.contains('modal-close')) return;
+        document.getElementById('upgrade-modal').classList.remove('active');
+    };
+
+    // Закрытие модалок по Escape
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            window.closeModal();
+            window.closeUpgradeModal();
+        }
+    });
+});
+</script>
+{% endblock %}

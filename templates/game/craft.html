@@ -1,0 +1,148 @@
+{% extends 'game/base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="craft-page">
+    <h1>️ Крафт карт</h1>
+    <p>Выбери 3 карты одной редкости, чтобы создать 1 карту следующей редкости!</p>
+    
+    <div class="craft-rules">
+        <div class="rule">3 Обычных → 1 Редкая</div>
+        <div class="rule">3 Редких → 1 Эпическая</div>
+        <div class="rule">3 Эпических → 1 Легендарная</div>
+    </div>
+    
+    <div class="craft-sections">
+        {% for rarity, cards in cards_by_rarity.items %}
+        <div class="craft-section rarity-{{ rarity }}">
+            <h2>{{ rarity|title }} карты ({{ cards|length }})</h2>
+            <div class="craft-cards-grid">
+                {% for card in cards %}
+                <div class="craft-card {{ card.rarity }}" data-uid="{{ card.uid }}" onclick="toggleCraftCard(this)">
+                    <div class="craft-card-image">
+                        {% if card.image %}
+                            <img src="{{ card.image }}" alt="{{ card.name }}">
+                        {% else %}
+                            <div class="emoji">🎴</div>
+                        {% endif %}
+                    </div>
+                    <div class="craft-card-name">{{ card.name }}</div>
+                    <div class="craft-card-check">✓</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    <div class="craft-controls">
+        <div class="selected-info">
+            <p>Выбрано карт: <span id="selected-count">0</span>/3</p>
+            <p id="selected-rarity">Редкость: -</p>
+        </div>
+        <button class="btn craft-btn" id="craft-btn" onclick="executeCraft()" disabled>
+            ⚒️ Скрафтить
+        </button>
+    </div>
+    
+    <div id="craft-result"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let selectedCards = [];
+
+function toggleCraftCard(cardEl) {
+    const uid = cardEl.dataset.uid;
+    const rarity = cardEl.classList[1]; // common, rare, epic
+    
+    // Если карта уже выбрана — убираем
+    if (cardEl.classList.contains('selected')) {
+        cardEl.classList.remove('selected');
+        selectedCards = selectedCards.filter(c => c.uid !== uid);
+    } else {
+        // Проверяем, что не превышаем лимит
+        if (selectedCards.length >= 3) {
+            alert('Можно выбрать только 3 карты!');
+            return;
+        }
+        
+        // Проверяем, что все карты одной редкости
+        if (selectedCards.length > 0 && selectedCards[0].rarity !== rarity) {
+            alert('Все карты должны быть одной редкости!');
+            return;
+        }
+        
+        cardEl.classList.add('selected');
+        selectedCards.push({ uid, rarity });
+    }
+    
+    updateCraftUI();
+}
+
+function updateCraftUI() {
+    const count = selectedCards.length;
+    document.getElementById('selected-count').textContent = count;
+    
+    const btn = document.getElementById('craft-btn');
+    const rarityText = document.getElementById('selected-rarity');
+    
+    if (count === 3) {
+        btn.disabled = false;
+        const rarityNames = { common: 'Обычная', rare: 'Редкая', epic: 'Эпическая' };
+        const nextRarity = { common: 'Редкая', rare: 'Эпическая', epic: 'Легендарная' };
+        rarityText.textContent = `Редкость: ${rarityNames[selectedCards[0].rarity]} → ${nextRarity[selectedCards[0].rarity]}`;
+    } else {
+        btn.disabled = true;
+        rarityText.textContent = 'Редкость: -';
+    }
+}
+
+async function executeCraft() {
+    if (selectedCards.length !== 3) return;
+    
+    if (!confirm('Скрафтить эти 3 карты? Они будут удалены!')) return;
+    
+    const btn = document.getElementById('craft-btn');
+    btn.disabled = true;
+    btn.textContent = 'Крафтим...';
+    
+    const formData = new FormData();
+    selectedCards.forEach(c => formData.append('card_uids', c.uid));
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    
+    try {
+        const response = await fetch("{% url 'craft_execute' %}", {
+            method: 'POST',
+            body: formData,
+        });
+        const result = await response.json();
+        
+        if (result.error) {
+            alert(result.error);
+        } else if (result.status === 'ok') {
+            const c = result.crafted_card;
+            document.getElementById('craft-result').innerHTML = `
+                <div class="craft-success">
+                    <h3>🎉 Крафт успешен!</h3>
+                    <div class="crafted-card ${c.rarity}">
+                        <div class="card-image">
+                            ${c.image ? `<img src="${c.image}">` : '<div class="emoji">🎴</div>'}
+                        </div>
+                        <div class="card-name">${c.name}</div>
+                        <div class="card-rarity">${c.rarity}</div>
+                    </div>
+                    <button class="btn" onclick="location.reload()">Продолжить</button>
+                </div>
+            `;
+        }
+    } catch (error) {
+        alert('Ошибка сети');
+    }
+    
+    btn.disabled = false;
+    btn.textContent = '⚒️ Скрафтить';
+}
+</script>
+{% endblock %}

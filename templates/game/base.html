@@ -1,0 +1,53 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>МонстроБустер</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+    <header>
+        <div class="coins">💰 <span id="coins-display">{{ coins }}</span></div>
+    <nav>
+    <a href="{% url 'shop' %}">Магазин</a>
+    <a href="{% url 'collection' %}">Коллекция</a>
+    <a href="{% url 'craft' %}">Крафт</a>
+    <a href="{% url 'deck' %}">Колода</a>
+    <a href="{% url 'battle_menu' %}">Битва</a>
+    <a href="{% url 'battle_arena' %}">Арена</a>
+    {% if user.is_authenticated %}
+        <a href="{% url 'logout' %}">Выйти ({{ user.username }})</a>
+    {% endif %}
+</nav>
+    </header>
+
+    <main id="game-screen">
+        {% block content %}{% endblock %}
+    </main>
+
+    <script>
+        // Глобальная функция для API-запросов
+        const csrfToken = '{{ csrf_token }}';
+        
+        async function api(url, data = {}) {
+            const formData = new FormData();
+            for (let key in data) formData.append(key, data[key]);
+            formData.append('csrfmiddlewaretoken', csrfToken);
+            
+            const response = await fetch(url, {
+                method: 'POST',
+                body: formData,
+            });
+            return response.json();
+        }
+        
+        function updateCoinsDisplay() {
+            // Перезагружаем страницу для обновления монет в шапке
+            location.reload();
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

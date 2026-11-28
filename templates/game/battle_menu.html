@@ -1,0 +1,94 @@
+{% extends 'game/base.html' %}
+
+{% block content %}
+<div class="shop-center">
+    <h1>️ Арена</h1>
+    
+    {% if cards_in_deck < 5 %}
+        <div class="warning-box">
+            ⚠️ Для боя нужно собрать колоду из 5 карт!<br>
+            Сейчас выбрано: <strong>{{ cards_in_deck }} / 5</strong>
+        </div>
+        <a href="{% url 'deck' %}" class="btn">Собрать колоду</a>
+    {% else %}
+        <p>Хлопай по стопке карт и переворачивай их!</p>
+        <p>Побеждает тот, кто наберёт больше очков по редкости карт.</p>
+        
+        <div class="points-table">
+            <h4>💎 Очки за редкость:</h4>
+            <div class="points-row"><span> Обычная</span><span class="rarity-points points-common">1 очко</span></div>
+            <div class="points-row"><span> Редкая</span><span class="rarity-points points-rare">3 очка</span></div>
+            <div class="points-row"><span>🟣 Эпическая</span><span class="rarity-points points-epic">5 очков</span></div>
+            <div class="points-row"><span>🟠 Легендарная</span><span class="rarity-points points-legendary">10 очков</span></div>
+        </div>
+        
+        <div class="warning-box">
+            ⚠️ <strong>Помни:</strong> Карты, которые перевернёт противник, <strong>исчезнут из твоей коллекции</strong>!<br>
+            Зато карты противника, которые перевернёшь ты, <strong>добавятся в твою коллекцию</strong>!
+        </div>
+        
+        <button class="btn" onclick="startRPS()">🎮 Начать игру</button>
+    {% endif %}
+</div>
+
+<div id="rps-screen" style="display:none;"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function startRPS() {
+    document.querySelector('.shop-center').style.display = 'none';
+    const rpsScreen = document.getElementById('rps-screen');
+    rpsScreen.style.display = 'block';
+    rpsScreen.innerHTML = `
+        <div class="rps-game">
+            <h2>🎮 Камень-Ножницы-Бумага</h2>
+            <p>Победитель ходит первым!</p>
+            <div class="rps-choices">
+                <div class="rps-choice" onclick="playRPS('rock')">✊</div>
+                <div class="rps-choice" onclick="playRPS('scissors')">✌️</div>
+                <div class="rps-choice" onclick="playRPS('paper')">✋</div>
+            </div>
+            <div id="rps-result" class="rps-result"></div>
+        </div>
+    `;
+}
+
+async function playRPS(playerChoice) {
+    const choices = ['rock', 'scissors', 'paper'];
+    const emojis = { rock: '', scissors: '✌️', paper: '✋' };
+    const names = { rock: 'Камень', scissors: 'Ножницы', paper: 'Бумага' };
+    
+    const aiChoice = choices[Math.floor(Math.random() * 3)];
+    const resultEl = document.getElementById('rps-result');
+    
+    if (playerChoice === aiChoice) {
+        resultEl.innerHTML = `Ничья! Оба выбрали ${names[playerChoice]}. Попробуйте ещё раз!`;
+        return;
+    }
+    
+    const playerWins = (
+        (playerChoice === 'rock' && aiChoice === 'scissors') ||
+        (playerChoice === 'scissors' && aiChoice === 'paper') ||
+        (playerChoice === 'paper' && aiChoice === 'rock')
+    );
+    
+    resultEl.innerHTML = `${emojis[playerChoice]} против ${emojis[aiChoice]}<br>${playerWins ? 'Вы победили! Ходите первым!' : 'Противник победил! Он ходит первым.'}`;
+    
+    setTimeout(() => startBattle(playerWins), 2000);
+}
+
+async function startBattle(playerFirst) {
+    // Передаём на сервер, кто ходит первым
+    const result = await api("{% url 'start_battle' %}", { player_first: playerFirst ? 'true' : 'false' });
+    
+    if (result.error) {
+        alert(result.error);
+        return;
+    }
+    
+    // Переходим на экран боя
+    window.location.href = "{% url 'battle' %}";
+}
+</script>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends 'game/base.html' %}
+
+{% block content %}
+<div class="shop-center">
+    <h2>📝 Регистрация</h2>
+    
+    <form method="post" style="max-width: 400px; margin: 30px auto; text-align: left;">
+        {% csrf_token %}
+        
+        <div style="margin-bottom: 20px;">
+            <label for="username" style="display: block; margin-bottom: 5px; font-weight: bold;">Имя пользователя:</label>
+            <input type="text" name="username" id="username" required 
+                   style="width: 100%; padding: 10px; border-radius: 5px; border: 2px solid #0f3460; font-size: 1em;">
+        </div>
+        
+        <div style="margin-bottom: 20px;">
+            <label for="password1" style="display: block; margin-bottom: 5px; font-weight: bold;">Пароль:</label>
+            <input type="password" name="password1" id="password1" required 
+                   style="width: 100%; padding: 10px; border-radius: 5px; border: 2px solid #0f3460; font-size: 1em;">
+        </div>
+        
+        <div style="margin-bottom: 20px;">
+            <label for="password2" style="display: block; margin-bottom: 5px; font-weight: bold;">Подтвердите пароль:</label>
+            <input type="password" name="password2" id="password2" required 
+                   style="width: 100%; padding: 10px; border-radius: 5px; border: 2px solid #0f3460; font-size: 1em;">
+        </div>
+        
+        <button type="submit" class="btn" style="width: 100%;">Зарегистрироваться</button>
+    </form>
+    
+    <p style="margin-top: 20px;">
+        Уже есть аккаунт? <a href="{% url 'login' %}" style="color: #e94560;">Войти</a>
+    </p>
+</div>
+{% endblock %}

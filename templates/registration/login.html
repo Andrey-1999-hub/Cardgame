@@ -1,0 +1,41 @@
+{% extends 'game/base.html' %}
+
+{% block content %}
+<div class="shop-center">
+    <h2> Вход в аккаунт</h2>
+    
+    {% if form.errors %}
+    <div class="warning-box">
+        ⚠️ Неправильное имя пользователя или пароль!
+    </div>
+    {% endif %}
+    
+    <form method="post" action="{% url 'login' %}" style="max-width: 400px; margin: 30px auto; text-align: left;">
+        {% csrf_token %}
+        
+        <div style="margin-bottom: 20px;">
+            <label for="id_username" style="display: block; margin-bottom: 5px; font-weight: bold;">Имя пользователя:</label>
+            <input type="text" name="username" id="id_username" required 
+                   style="width: 100%; padding: 10px; border-radius: 5px; border: 2px solid #0f3460; font-size: 1em;">
+        </div>
+        
+        <div style="margin-bottom: 20px;">
+            <label for="id_password" style="display: block; margin-bottom: 5px; font-weight: bold;">Пароль:</label>
+            <input type="password" name="password" id="id_password" required 
+                   style="width: 100%; padding: 10px; border-radius: 5px; border: 2px solid #0f3460; font-size: 1em;">
+        </div>
+        
+        <input type="hidden" name="next" value="{{ next }}">
+        
+        <button type="submit" class="btn" style="width: 100%;">Войти</button>
+    </form>
+    
+    <p style="margin-top: 20px; color: #aaa;">
+        Нет аккаунта? <a href="{% url 'signup' %}" style="color: #e94560;">Зарегистрироваться</a>
+    </p>
+    
+    <p style="margin-top: 10px;">
+        <a href="{% url 'shop' %}" style="color: #0f3460;">← Вернуться в магазин (без входа)</a>
+    </p>
+</div>
+{% endblock %}
